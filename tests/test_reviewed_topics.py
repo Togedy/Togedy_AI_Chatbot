@@ -31,7 +31,7 @@ def test_changed_topic_source_invalidates_entire_record(tmp_path):
 
 @pytest.mark.parametrize("question,expected,forbidden", [
     ("건대 컴공 논술 최저 있어?", "2개 영역 등급 합 5", "컴퓨터공학부의 수능최저는 3개"),
-    ("연세대 정시 제출서류", "기본 학생부는 별도 제출 없이", "동의 시 제출해야"),
+    ("연세대 정시 제출서류", "학생부 별도 제출 대상이라면", "온라인"),
     ("건국대 KU 일반학생 전형방법", "수능 600점(60%) + 실기 400점(40%)", "모든 모집단위는 수능 100%"),
     ("건국대 학생부종합 자유전공학부 물리 미이수 불이익", "학업역량 20% + 성장역량 50% + 공동체역량 30%", "성장역량(500점)"),
 ])
@@ -55,3 +55,12 @@ def test_mixed_evaluation_columns_cannot_form_false_total():
     pages = {1: claim}
     raw = json.dumps({"claims": [{"text": claim, "evidence_ids": ["p1-b0"]}]})
     assert validate_document_answer(raw, pages, blocks=evidence_blocks(pages)) == (NO_EVIDENCE, [])
+
+
+def test_generated_document_answer_drops_online_provision_claim():
+    text = "전산 자료 제공에 동의한 지원자는 별도 제출을 하지 않습니다."
+    pages = {1: text}
+    raw = json.dumps({"claims": [{"text": text, "evidence_ids": ["p1-b0"]}]})
+    assert validate_document_answer(
+        raw, pages, blocks=evidence_blocks(pages), requested_topics=["제출서류"],
+    ) == (NO_EVIDENCE, [])

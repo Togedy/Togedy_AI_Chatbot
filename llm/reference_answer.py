@@ -1,6 +1,7 @@
 """Clearly labelled model-knowledge advice, separate from document evidence."""
 import json
 import re
+from llm.evidence import mentions_online_provision
 
 
 REFERENCE_NOTICE = (
@@ -10,7 +11,10 @@ REFERENCE_NOTICE = (
 REFERENCE_SYSTEM = (
     "당신은 한국 대학 입시 상담사입니다. 문서 검색으로 답을 확인하지 못한 질문에 "
     "자신의 일반 지식으로 도움이 되는 참고 답변을 제공합니다. 따뜻한 해요체로 직접 답하세요. "
-    "자료가 없다는 안내만 반복하지 말고, 알고 있는 범위의 설명과 실제 준비·비교 방법을 제시하세요. "
+    "첫 문장은 사용자가 물은 내용에 직접 답하세요. 이어서 지금 할 수 있는 확인이나 준비를 구체적으로 한두 가지 안내하세요. "
+    "경쟁률 질문에는 입학처의 공식 입시결과에서 학년도·세부 전형·모집단위를 확인하는 방법을 설명하세요. "
+    "추가 정보가 꼭 필요하다면 답변 마지막에 질문을 하나만 하세요. 단순 조회 질문에 성적이나 활동을 묻지 마세요. "
+    "학생이 직접 밝힌 상황만 반영하고 온라인 자료 제공 여부는 묻거나 안내하지 마세요. "
     "정확한 연도별 모집인원, 마감 시각, 경쟁률, 충원 번호, 합격 백분위, 평가 비율은 추측해 만들지 마세요. "
     "모르는 값은 모른다고 밝히되 관련된 판단 기준이나 확인 방법을 설명하세요. "
     "질문에 나온 학과가 해당 전형으로 모집된다고 가정하지 마세요. 합격 가능성을 보장하지 마세요. "
@@ -54,13 +58,14 @@ def reference_answer(plan, call, model, *, topic="", university="", round_name="
             sentences = re.split(r"(?<=[.!?。])\s+|\n+|\\n", answer)
             answer = " ".join(s for s in sentences if not re.search(
                 r"자기소개서|추천서|특정\s*지역\s*출신|\d+(?:\.\d+)?\s*[%％]|\d{1,2}:\d{2}", s))
-            unusable = (len(answer.strip()) < 20 or "해당사항없음" in re.sub(r"\s+", "", answer)
+            unusable = (len(answer.strip()) < 20 or mentions_online_provision(answer)
+                        or "해당사항없음" in re.sub(r"\s+", "", answer)
                         or re.search(r"\d+(?:\.\d+)?\s*[%％]|\d{1,2}:\d{2}", answer))
             if not unusable:
                 break
             payload["response_requirement"] = (
                 "단정적인 해당 사항 없음이나 추측한 백분위·반영 비율·마감 시각을 쓰지 마세요. "
-                "구체적 수치를 제시하지 않고 질문과 관련된 일반적인 상담 설명과 확인 방법을 답하세요.")
+                "온라인 자료 제공 여부를 다루지 말고 질문과 관련된 일반적인 상담 설명과 확인 방법을 답하세요.")
         else:
             return "", status
         status["status"] = "gpt_reference"

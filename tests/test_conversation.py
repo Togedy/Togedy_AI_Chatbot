@@ -98,7 +98,7 @@ def test_actual_document_followup_keeps_new_target_and_existing_sources(monkeypa
         PREVIOUS, "연세대 정시 제출서류 알려줘", NER, None, None, None, "", "")
     assert ner["UNI"] == ["연세대"] and ner["TYPE"] == ["정시"]
     assert decision == "문서탐색" and rows
-    assert "기본 학생부는 별도 제출 없이" in answer
+    assert "학생부 별도 제출 대상이라면" in answer
     assert "배터리" not in answer
 
 

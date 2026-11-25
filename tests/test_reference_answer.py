@@ -67,8 +67,12 @@ def test_major_correction_preserves_specific_topic():
     assert "학생부종합" in merged["KEYWORD"]
 
 
-@pytest.mark.parametrize("first", ["해당 사항 없음", "합격 백분위는 80% 이상을 목표로 해보세요."])
-def test_reference_retries_empty_or_speculative_numeric_advice(first):
+@pytest.mark.parametrize("first", [
+    "해당 사항 없음",
+    "합격 백분위는 80% 이상을 목표로 해보세요.",
+    "대학에 서류를 내기 전에 온라인으로 자료를 제공하는 데 동의하셨는지 확인해 주세요.",
+])
+def test_reference_retries_unusable_advice(first):
     replies = iter([first, "대학별 환산 방식이 달라요. 전년도 결과의 기준과 자신의 환산점수를 함께 비교하세요."])
     calls = []
     def call(**kw):

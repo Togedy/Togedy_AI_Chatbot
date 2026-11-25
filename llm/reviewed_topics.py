@@ -60,6 +60,17 @@ def render_topic(record):
     return "\n".join(lines)
 
 
+def scope_applicant(record, applicant):
+    labels = record.get("applicant_rows", {}).get(applicant)
+    if not labels:
+        return None
+    rows = [row for row in record["rows"] if row[0] in labels]
+    if len(rows) != len(labels):
+        return None
+    scope = record.get("applicant_openings", {}).get(applicant, f"{applicant} 지원자 제출서류예요.")
+    return {**record, "rows": rows, "scope": scope}
+
+
 def source_rows(record):
     return [{"matched_uni": record["university"], "matched_type": record["round"],
              "doc_path": str(ROOT / s["document"]), "page_index": s["page"],

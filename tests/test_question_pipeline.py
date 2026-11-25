@@ -38,7 +38,7 @@ def test_background_major_does_not_become_target():
     plan = build_question_plan(question, {"KEYWORD": ["산업공학과"]})
     assert "산업공학과" not in plan.majors + plan.keywords
     assert "자유전공학부" in plan.majors
-    assert "판단할 수 없습니다" in plan.advice
+    assert "판단하기는 어려워요" in plan.advice
 
 
 @pytest.mark.parametrize("question,intent", [

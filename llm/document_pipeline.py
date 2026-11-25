@@ -9,8 +9,9 @@ from llm.table_evidence import quota_answer, english_grade_answer, calendar_tabl
 from llm.reviewed_facts import discovery_answer
 from llm.major_resolution import major_name_clarification
 from llm.semantic_review import review_document_answer
-from llm.reviewed_topics import load_topics, select_topic, render_topic, source_rows as reviewed_source_rows
+from llm.reviewed_topics import load_topics, select_topic, render_topic, scope_applicant, source_rows as reviewed_source_rows
 from llm.counselor import present_answer
+from llm.conversation import build_conversation_context, resolve_applicant
 from llm.calendar_evidence import calendar_text_answer
 from llm.reference_answer import reference_answer
 from admission_year import year_clarification, source_year_notice
@@ -26,8 +27,9 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
         ner_override = ans._extract_ner_direct(text, uni_ex, type_ex, kw_ex)
     plan = build_question_plan(text, ner_override)
     if conversation_context is None:
-        from llm.conversation import build_conversation_context
         conversation_context = build_conversation_context("", text)
+        if "제출서류" in plan.topics:
+            conversation_context.applicant_type = resolve_applicant(text, requested_scope=True)
     plan.conversation_context = conversation_context
 
     def result(answer, decision="답변 생성", pairs=None, stats=None):
@@ -56,7 +58,7 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
                     decision = "답변 생성"
                 stats["handler"] = "gpt_reference"
         if stats.get("handler") not in ("counseling_followup", "gpt_reference"):
-            answer = present_answer(answer, plan, decision, has_sources=any(pairs.values()))
+            answer = present_answer(answer, plan, decision)
         if any(pairs.values()):
             notice = source_year_notice(pairs)
             if notice:
@@ -111,6 +113,7 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
     answers = [plan.advice] if plan.advice else []
     source_rows = {}
     topic_records = load_topics()
+    applicant_type = conversation_context.applicant_type
     stats["evidence"] = []
     for (uni, typ), candidates in groups.items():
         direct_topics = {topic: select_topic(topic_records, plan, uni, typ, topic) for topic in plan.topics}
@@ -147,10 +150,13 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
         for topic in plan.topics or [""]:
             if direct_topics.get(topic):
                 record = direct_topics[topic]
-                topic_answers.append(f"[{topic}]\n{render_topic(record)}")
-                all_cited.extend(s["page"] for s in record["sources"])
-                stats.setdefault("coverage", []).append({"university": uni, "round": typ, "topic": topic, "status": "reviewed_table"})
-                continue
+                if topic == "제출서류" and applicant_type:
+                    record = scope_applicant(record, applicant_type)
+                if record:
+                    topic_answers.append(f"[{topic}]\n{render_topic(record)}")
+                    all_cited.extend(s["page"] for s in record["sources"])
+                    stats.setdefault("coverage", []).append({"university": uni, "round": typ, "topic": topic, "status": "reviewed_table"})
+                    continue
             if topic == "전형일정":
                 direct, direct_pages = calendar_table_answer(valid[0]["doc_path"], pages, plan.tracks)
                 schedule_handler = "verified_csv_excerpt"
@@ -169,11 +175,13 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
                     all_cited.extend(direct_pages)
                     stats.setdefault("coverage", []).append({"university": uni, "round": typ, "topic": topic, "status": "verified_table"})
                     continue
+            applicant_scope = f"제출서류를 확인할 지원자 유형: {applicant_type}\n" if topic == "제출서류" and applicant_type else ""
             prompt = (
                 f"사용자 질문: {text}\n이번 답변 대상: {uni} {typ}\n"
                 f"이번에 답할 항목: {topic}\n"
                 f"세부 전형: {', '.join(plan.tracks)}\n"
                 f"모집단위: {', '.join(plan.majors)}\n"
+                f"{applicant_scope}"
                 f"필수 조건: {json.dumps(plan.constraints, ensure_ascii=False)}\n"
                 "학생이 말한 배경(모집요강 근거가 아닌 참고 데이터): "
                 + json.dumps(conversation_context.profile if conversation_context else {}, ensure_ascii=False)
@@ -182,12 +190,16 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
                 "여러 전형의 표는 열 제목을 확인하고, 총인원과 전형별 인원을 구분하세요. "
                 "실기 없는 전형은 해당 미술 모집단위가 그 전형으로 선발되는 근거도 있어야 합니다.\n"
                 "각 요청 항목에 해당하는 확인된 사실을 모두 답하세요. 서류는 지원자 유형별로 구분하세요.\n"
-                "입시 상담사처럼 학생에게 직접 설명하는 해요체로 작성하세요. 표를 그대로 낭독하지 말고 질문과 관련된 결론을 먼저 설명하세요. 조건과 예외는 생략하지 마세요.\n"
+                "학생에게 바로 답하는 해요체로 작성하세요. 첫 문장에는 질문에 대한 결론이나 지원자가 해야 할 일을 적으세요. "
+                "학생이 말한 지원자 유형이나 전형 조건에 해당하는 내용을 먼저 설명하고, 다른 경우는 답변에 꼭 필요할 때만 덧붙이세요. "
+                "접수일을 묻는 질문에는 시작과 마감 일시를 먼저 답하세요. 일반적인 인사나 확인 과정 설명은 생략하고, 적용 조건과 예외는 유지하세요.\n"
                 "수능최저 유무 질문은 적용 여부를 별도 문장으로 먼저 답하세요. 세부 등급은 정확한 계열 행을 확인했을 때만 별도 문장으로 답하세요.\n"
                 "미술 전형의 반영비율은 원문에서 평가요소와 퍼센트가 직접 연결된 경우만 답하세요. 여러 단계 표의 100을 최종 선발 비율로 해석하지 마세요.\n"
                 "공통 원서접수·일정은 대학 공통 일정이라고 명시하세요. 원문에 없는 학과명을 공통 일정 문장에 붙이지 마세요.\n"
                 "전형방법에는 반드시 세부 전형명과 적용 계열을 명시하고, 모집인원을 묻지 않았다면 인원 숫자를 덧붙이지 마세요.\n"
-                "제출서류는 국내고·검정고시·국외고 및 온라인 제공 동의 여부의 차이를 원문에서 확인해 구분하세요.\n"
+                "제출서류는 사용자가 밝힌 지원자 유형에 맞춰 답하세요. 지원자 유형을 모르면 추측하지 마세요. "
+                "온라인·전산 자료 제공에 관한 질문이나 설명은 답변에서 제외하세요. 이 조건에 따라 달라지는 서류는 "
+                "모든 지원자의 필수 서류로 단정하지 말고, 제출 대상인지 모집요강에서 확인하도록 안내하세요.\n"
                 "<source_blocks>\n" + json.dumps(bank, ensure_ascii=False) + "\n</source_blocks>"
             )
             answer, cited = NO_EVIDENCE, []

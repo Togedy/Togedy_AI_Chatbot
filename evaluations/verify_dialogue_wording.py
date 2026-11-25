@@ -42,7 +42,7 @@ def run_scenarios(client):
             ok = response.status_code == 200 and payload.get("reply") is expected[index]
             if payload.get("reply") is False:
                 ok = ok and payload.get("location", "").replace("\\", "/") == "university/yonsei/jungsi.pdf"
-                ok = ok and "기본 학생부는 별도 제출 없이" in payload.get("answer", "")
+                ok = ok and "학생부 별도 제출 대상이라면" in payload.get("answer", "")
             else:
                 ok = ok and "location" not in payload and not any(k.startswith("NER_Page_") for k in payload)
             if index and expected[index] and "대학 보충" not in name:

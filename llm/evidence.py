@@ -28,6 +28,14 @@ def _compact(text):
     return re.sub(r"[\s\x00-\x1f]+", "", text)
 
 
+def mentions_online_provision(text):
+    return bool(re.search(
+        r"(?:온라인|전산|전자)(?:으로|상으로)?(?:(?:자료|학적자료|학교생활기록부|학생부|검정고시자료)(?:을|를)?)?제공"
+        r"|(?:자료|학생부|학교생활기록부)(?:자동)?제공(?:에)?(?:여부|동의|미동의|신청|미신청)",
+        _compact(text),
+    ))
+
+
 def _numbers(text):
     text = re.sub(r"(?<=\d),(?=\d)", "", text)
     # A trailing dot identifies a date, unlike decimal grades such as 3.0.
@@ -132,6 +140,9 @@ def validate_document_answer(raw, pages, *, blocks=None, university="", constrai
                 continue
             evidence = [{"page": blocks[i]["page"], "quote": blocks[i]["text"]} for i in ids]
         if not isinstance(text, str) or not text.strip() or not isinstance(evidence, list) or not evidence:
+            rejected = True
+            continue
+        if requested_topics and "제출서류" in requested_topics and mentions_online_provision(text):
             rejected = True
             continue
         if requested_topics is not None and "모집인원" not in requested_topics and re.search(r"\d[\d,]*\s*명", text):

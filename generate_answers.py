@@ -1333,8 +1333,11 @@ def run_followup_turn(
         merged_ner,
         current_ner,
     )
-    from llm.conversation import build_conversation_context
+    from llm.conversation import build_conversation_context, resolve_applicant
     conversation_context = build_conversation_context(previous_text, user_input)
+    conversation_context.applicant_type = resolve_applicant(
+        user_input, requested_scope="제출서류" in current_plan.topics,
+    )
 
     from llm.clarification import clarification_answer, missing_document_fields, counseling_reprompt
     from llm.conversation import counseling_followup

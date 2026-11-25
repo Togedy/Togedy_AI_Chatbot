@@ -35,7 +35,31 @@ def test_missing_university_then_filled_uses_actual_correct_document(client):
     assert second["NER"]["UNI"] == ["연세대"] and second["NER"]["TYPE"] == ["정시"]
     assert second["location"].replace("\\", "/") == "university/yonsei/jungsi.pdf"
     assert second["NER_Page_1"].startswith("p")
-    assert "기본 학생부는 별도 제출 없이" in second["answer"]
+    assert "학생부 별도 제출 대상이라면" in second["answer"]
+
+
+def test_document_answer_uses_only_the_current_applicant_type(client):
+    question = "연세대 정시 제출서류 알려줘"
+    first = ask(client, question)
+    assert "외국 소재 고교 출신" in first["answer"]
+
+    second = ask(client, "저는 검정고시 출신이에요", question, first["NER"])
+    assert second["reply"] is False
+    assert second["NER_Page_1"] == "p17"
+    assert "합격증명서 제출 대상이라면 합격증명서 1부" in second["answer"]
+    assert "국내 고교에 다닌 적이 있으면 학생부도 필요해요." in second["answer"]
+    assert "외국 소재 고교 출신" not in second["answer"]
+    assert "온라인" not in second["answer"]
+
+    third = ask(client, question, "저는 검정고시 출신이에요", second["NER"])
+    assert "외국 소재 고교 출신" in third["answer"]
+
+
+def test_single_question_can_request_a_specific_applicant_type(client):
+    result = ask(client, "연세대 정시 검정고시 출신 제출서류 알려줘")
+    assert result["reply"] is False
+    assert "합격증명서 제출 대상이라면 합격증명서 1부" in result["answer"]
+    assert "외국 소재 고교 출신" not in result["answer"]
 
 
 def test_partial_followup_reasks_full_form_without_search(client, monkeypatch):
@@ -67,7 +91,7 @@ def test_filling_round_or_topic_also_reaches_correct_document(client, previous, 
     second = ask(client, current, previous, first["NER"])
     assert second["reply"] is False
     assert second["location"].replace("\\", "/") == "university/yonsei/jungsi.pdf"
-    assert "기본 학생부는 별도 제출 없이" in second["answer"]
+    assert "학생부 별도 제출 대상이라면" in second["answer"]
 
 
 def test_ner_university_also_emitted_as_keyword_does_not_erase_original_topic(client, monkeypatch):

@@ -30,6 +30,9 @@ def review_document_answer(raw, bank, plan, topic, university, round_name, call,
     cited_ids = {i for claim in candidates.values() for i in claim["evidence_ids"]}
     if not cited_ids:
         return json.dumps({"claims": []}), [{"reason": "missing_citations"}]
+    question = plan.question
+    if topic == "제출서류" and plan.conversation_context and plan.conversation_context.applicant_type:
+        question += f" (확인할 지원자 유형: {plan.conversation_context.applicant_type})"
     review = call(
         model=model, temperature=0.0,
         system_prompt=(
@@ -42,12 +45,13 @@ def review_document_answer(raw, bank, plan, topic, university, round_name, call,
             "지원자 구분, 온라인 제공 동의/미동의, 면제/필수, 이상/이하/초과/미만, 예외 조건을 확인하세요. "
             "일부 계열의 수능100%를 전체 전형으로 일반화하면 false입니다. "
             "온라인 제공 동의자는 별도 제출이 면제되는데 제출해야 한다고 하면 false입니다. "
+            "일부 지원자만 별도로 제출하는 서류를 모든 지원자에게 필수로 안내하면 false입니다. "
             "일정의 전형별 차이를 전체 일정으로 일반화하거나 원문에 없는 연도를 추론하면 false입니다. "
             "요청 항목과 무관한 주장, 근거 부족, 표 해석 불명확도 false입니다. "
             'JSON만 반환: {"checks":[{"id":"c0","supported":true,"evidence_id":"p1-b0","quote":"정확한 원문","reason":"근거"}]}. '
             "모든 후보를 각각 검토하세요. 문장을 다시 쓰거나 새 사실을 생성하지 마세요."
         ),
-        user_prompt=json.dumps({"question": plan.question, "topic": topic,
+        user_prompt=json.dumps({"question": question, "topic": topic,
                                 "university": university, "round": round_name,
                                 "claims": candidates, "source_blocks": {i: bank[i] for i in cited_ids}}, ensure_ascii=False),
     )

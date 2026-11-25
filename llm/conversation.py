@@ -3,11 +3,47 @@ from dataclasses import dataclass, field
 import re
 
 
+APPLICANT_TYPES = {
+    "검정고시": r"검정고시",
+    "국외고": r"국외\s*고|해외\s*고|외국(?:\s*소재)?\s*고(?:등학교|교)?",
+    "국내고": r"국내\s*고(?:등학교|교)?",
+}
+APPLICANT_LABEL = r"(?:출신|지원자|합격자)"
+APPLICANT_EXCLUSION = re.compile(rf"\s*(?:{APPLICANT_LABEL}\s*)?(?:은|는|이|가|을|를)?\s*(?:아니|말고|제외|빼고)")
+APPLICANT_ASSERTION = re.compile(
+    rf"\s*(?:{APPLICANT_LABEL}\s*)?(?:이야|이에요|예요|입니다|인데|이고|이거든|"
+    r"(?:에\s*)?합격했|졸업했|에?\s*다녔|로\s*지원)"
+)
+APPLICANT_SCOPE = re.compile(rf"\s*(?:{APPLICANT_LABEL}|졸업(?:\(예정\))?자|기준)")
+
+
 @dataclass
 class ConversationContext:
     profile: dict = field(default_factory=dict)
     current_profile: dict = field(default_factory=dict)
     continuing_counseling: bool = False
+    applicant_type: str | None = None
+
+
+def resolve_applicant(question, *, requested_scope=False):
+    """Recognize an applicant category explicitly supplied in this message."""
+    matched = set()
+    for applicant, pattern in APPLICANT_TYPES.items():
+        direct_reply = re.fullmatch(
+            rf"\s*(?:(?:저는|나는|제가|내가)\s*)?(?:{pattern})\s*(?:{APPLICANT_LABEL})?\s*요?[.!~]*",
+            question,
+        )
+        for match in re.finditer(pattern, question):
+            after = question[match.end():]
+            if APPLICANT_EXCLUSION.match(after):
+                continue
+            if requested_scope and APPLICANT_SCOPE.match(after):
+                matched.add(applicant)
+            elif direct_reply or APPLICANT_ASSERTION.match(after):
+                before = re.split(r"[.!?\n,]", question[:match.start()])[-1]
+                if not re.search(r"친구|동생|형제|자녀|다른\s*사람", before):
+                    matched.add(applicant)
+    return next(iter(matched)) if len(matched) == 1 else None
 
 
 def student_details(text):
@@ -50,7 +86,7 @@ def next_counseling_question(plan):
     context = getattr(plan, "conversation_context", None)
     profile = context.profile if context else {}
     if "물리" in plan.question and "과목" not in profile:
-        return "물리 대신 어떤 과목을 이수했고, 그 과목에서 어떤 탐구 활동을 했는지 알려주시겠어요?"
+        return "물리 대신 어떤 과목을 이수하셨나요?"
     if "과목" in profile and "활동" not in profile:
         return "그 과목에서 진행한 탐구나 활동이 있다면, 어떤 내용을 다뤘는지 알려주시겠어요?"
     if "활동" in profile:
