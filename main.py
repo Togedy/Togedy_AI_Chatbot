@@ -296,13 +296,13 @@ def answer_endpoint():
         or {}
     )
 
-    question_1 = q1.strip()
-    question_2 = q2.strip()
+    question_1 = (data.get("question_1") or "").strip()
+    question_2 = (data.get("question_2") or "").strip()
+
+    if not question_1:
+        return jsonify({"error": "question_1 이 비어 있습니다."}), 400
 
     if first:
-        if not question_1:
-            return jsonify({"error": "question_1 이 비어 있습니다."}), 400
-
         answer, decision, ner, rows, stats = run_turn(question_1)
         g.answer_stats = stats
         g.answer_decision = decision
@@ -317,9 +317,6 @@ def answer_endpoint():
     # 응답 속도를 위해 전달받은 NER를 가장 먼저 사용한다.
     # NER가 정상적으로 전달되면 question_1은 다시 분석하지 않는다.
     # NER가 비어 있을 때만 question_1을 fallback으로 분석한다.
-    if not question_1:
-        return jsonify({"error": "question_1 이 비어 있습니다."}), 400
-
     if not question_2:
         return jsonify({
             "answer": "추가로 궁금한 내용을 입력해 주시면 이어서 안내해 드릴게요.",

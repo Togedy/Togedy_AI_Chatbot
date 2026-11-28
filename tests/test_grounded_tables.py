@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
@@ -78,16 +79,21 @@ def test_compound_request_generates_each_topic_separately(monkeypatch, tmp_path)
     path.write_text("==== Page 1 ====\n" + text, encoding="utf-8")
     row = dict(doc_path=str(path), page_index=1, matched_uni="연세대", matched_type="정시", score=1)
     monkeypatch.setattr(answers, "search_top_pages_for_query", lambda *a, **k: ([row], {}, {}))
-    prompts = []
+    both_topics_started = Barrier(2, timeout=5)
+
     def llm(**kwargs):
-        prompts.append(kwargs["user_prompt"])
-        claim = "제출서류는 학교생활기록부입니다." if "이번에 답할 항목: 제출서류" in prompts[-1] else "일반전형 인문계 전형방법은 수능 100%입니다."
+        both_topics_started.wait()
+        claim = "제출서류는 학교생활기록부입니다." if "이번에 답할 항목: 제출서류" in kwargs["user_prompt"] else "일반전형 인문계 전형방법은 수능 100%입니다."
         return json.dumps({"claims": [{"text": claim, "evidence_ids": ["p1-b0"]}]})
     monkeypatch.setattr(answers, "call_llm", llm)
-    result = answers.answer_one("연세대 정시 전형방법과 제출서류", None, None, None, "", "")
-    assert len(prompts) == 2
-    assert len(result["stats"]["coverage"]) == 2
-    assert "[제출서류]" in result["answer"] and "[전형방법]" in result["answer"]
+    question = "연세대 정시 전형방법과 제출서류"
+    result = answers.answer_one(question, None, None, None, "", "")
+    coverage = result["stats"]["coverage"]
+    assert [entry["topic"] for entry in coverage] == build_question_plan(question).topics
+    assert [entry["status"] for entry in coverage] == ["answered", "answered"]
+    assert "전형방법은 수능 100%입니다." in result["answer"]
+    assert "제출서류는 학교생활기록부입니다." in result["answer"]
+    assert [r["page_index"] for r in result["pair_to_rows"][("연세대", "정시")]] == [1]
 
 
 def test_major_correction_keeps_requested_method():

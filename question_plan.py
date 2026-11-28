@@ -5,6 +5,7 @@ from query_constraints import parse_percentages, invalid_conditions
 
 
 UNIVERSITIES = {
+    "단국대": ("단국대학교", "단국대"),
     "건국대": ("건국대학교", "건국대", "건대"),
     "서울대": ("서울대학교", "서울대"),
     "연세대": ("연세대학교", "연세대", "연대"),
@@ -94,6 +95,18 @@ def build_question_plan(question, ner=None):
     if not plan.topics:
         plan.topics = [k for k in values(ner, "KEYWORD") if k in TOPICS]
 
+    if "편입" in text and not ("이번주" in text and "접수" in text and "대학" in text and not explicit):
+        plan.intent = "transfer"
+        plan.rounds = ["편입"]
+        plan.keywords = ["원서접수"] if "접수" in text else plan.topics
+        return plan
+    if "이번주" in text and "접수" in text and ("원서" in text or "대학" in text):
+        plan.intent = "weekly_applications"
+        plan.universities = list(dict.fromkeys(explicit))
+        plan.rounds = [r for r in ("수시", "정시", "편입") if r in text]
+        plan.keywords = ["원서접수"]
+        return plan
+
     # Background goals and explicitly excluded units must not become targets.
     target_text = re.sub(r"타\s*학교.*?목표[^,?.]*?건국", "건국", question)
     majors = re.findall(r"[가-힣A-Za-z·]+(?:학과|학부|전공|예과|미술과|화과|조소과|디자인과|교육과)", target_text)
@@ -104,6 +117,13 @@ def build_question_plan(question, ner=None):
     if "컴공" in text:
         majors.append("컴퓨터공학부")
     plan.majors = list(dict.fromkeys(majors))
+    if any(term in text for term in ("공부법", "학습법", "공부방법", "공부하는법", "어떻게공부")):
+        plan.intent = "study"
+        plan.universities = explicit
+        plan.rounds = [r for r in ("수시", "정시") if r in text]
+        campus = next((c for c in ("천안", "죽전") if c in text), "")
+        plan.keywords = [c for c in [campus, *plan.majors, "공부법"] if c]
+        return plan
     original = [k for k in values(ner, "KEYWORD") if k not in excluded_majors]
     if target_text != question:
         original = [k for k in original if k in target_text]
@@ -168,6 +188,26 @@ def build_question_plan(question, ner=None):
 
 def local_response(plan):
     """No generated university facts may escape the document evidence path."""
+    if plan.intent == "weekly_applications":
+        from admission_calendar import weekly_applications
+        return weekly_applications(plan.universities, plan.rounds), "답변 생성"
+    if plan.intent == "study":
+        if any(term in plan.question for term in ("미술", "미대", "회화", "조소")):
+            target = " ".join(plan.universities + [k for k in plan.keywords if k != "공부법"] + plan.rounds)
+            return (f"{target + ' ' if target else ''}준비라면, 이번 주에는 최근 모의고사 오답과 실기 작업 한 점을 함께 점검해 보세요. "
+                    "수능은 틀린 이유를 적고 다음 날 같은 문제를 다시 풀어 보세요. "
+                    "실기는 작업 과정을 촬영해 시간이 가장 오래 걸린 단계부터 따로 연습해 보세요."), "답변 생성"
+        return ("최근 틀린 문제 하나를 골라 해설을 덮고 다시 풀어 보세요. 개념을 설명하기 어렵다면 예제부터 복습하고, "
+                "개념을 아는데 풀이가 막힌다면 비슷한 문제를 풀며 첫 단계를 직접 적어 보세요."), "답변 생성"
+    if plan.intent == "transfer":
+        from admission_calendar import transfer_application_answer
+        answer = transfer_application_answer(plan)
+        if answer:
+            return answer, "답변 생성"
+        school = "·".join(plan.universities)
+        subject = "원서접수 기간을" if "원서접수" in plan.keywords else "모집 정보를"
+        return (f"보유 자료에서는 {school + ' ' if school else ''}편입 {subject} 확인할 수 없습니다. "
+                "입학처의 해당 학년도 편입학 모집요강을 확인해 주세요."), "답변 생성"
     if plan.intent == "clarify_constraints":
         return plan.constraints["clarification"], "재질문"
     if plan.intent == "smalltalk":

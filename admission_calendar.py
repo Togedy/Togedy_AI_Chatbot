@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -19,9 +19,94 @@ CSAT_DATES = {
 
 MOE_CSAT_SOURCE = "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=294&boardSeq=100526&lev=0&m=020402&opType=N&s=moe&statusYN=W"
 
+# 건국대 서울 입학처 2027학년도 편입학 모집요강, 원서접수 절차 및 전형일정.
+# 공지: https://admission.konkuk.ac.kr/nctgrBbs/admission/4/6282/1212887/artclView.do
+# 원문 사본: https://tunatransfer.co.kr/wp-content/uploads/2026/11/konkuk-2027-transfer-guide.pdf
+TRANSFER_PERIODS = {
+    ("건국대", 2027): (
+        datetime(2026, 12, 1, 10), datetime(2026, 12, 3, 17),
+        "서울캠퍼스", "마감 시각까지 전형료 결제를 마쳐야 접수가 완료됩니다.",
+    ),
+}
+
 
 def today_kst() -> date:
     return datetime.now(KST).date()
+
+
+def transfer_application_answer(plan):
+    text = _compact(plan.question)
+    if not any(word in text for word in ("원서", "접수", "지원기간", "지원마감")) or not any(
+        word in text for word in ("기간", "마감", "언제", "날짜", "며칠", "몇일", "몇시", "일정", "시작")
+    ):
+        return None
+    if any(word in text for word in ("글로컬", "글로벌캠퍼스", "충주", "외국인", "재외국민", "서류접수")):
+        return None
+    current = today_kst()
+    year = re.search(r"(20\d{2})(학년도?|년)", text)
+    academic_year = current.year + int(current.month >= 3)
+    if year:
+        academic_year = int(year[1]) + int(year[2] == "년")
+    lines = []
+    for uni in plan.universities:
+        period = TRANSFER_PERIODS.get((uni, academic_year))
+        if not period:
+            return None
+        opens, closes, campus, note = period
+        def stamp(dt):
+            weekday = "월화수목금토일"[dt.weekday()]
+            half = "오전" if dt.hour < 12 else "오후"
+            return f"{dt.month}월 {dt.day}일({weekday}) {half} {dt.hour % 12 or 12}시"
+        lines.append(f"{academic_year}학년도 {uni} {campus} 편입학 원서는 {opens.year}년 {stamp(opens)}부터 "
+                     f"{stamp(closes)}까지 온라인으로 접수합니다. {note}")
+    return "\n".join(lines) or None
+
+
+# Require an explicit year and a range attached directly to the application
+# label. Dates elsewhere on the page may refer to documents or interviews.
+_STAMP = r"\.(?:\([월화수목금토일]\))?(?:\d{1,2}:\d{2})?"
+_APPLICATION_RANGE = re.compile(
+    r"원서접수(?:기간)?[:：]?(?:전체전형)?(20\d{2})\.(\d{1,2})\.(\d{1,2})"
+    + _STAMP + r"[~～∼](?:(20\d{2})\.)?(\d{1,2})\.(\d{1,2})" + _STAMP
+)
+
+
+def weekly_applications(universities, rounds, *, today=None):
+    from settings import UNIVERSITY_DIR
+    from utils.mapping_loader import load_slugmap
+
+    current = today or today_kst()
+    start = current - timedelta(days=current.weekday())
+    end = start + timedelta(days=6)
+    week = f"{start:%Y.%m.%d}~{end:%m.%d}"
+    mapping = load_slugmap()
+    matches = []
+    if not rounds or "편입" in rounds:
+        for (uni, _), (opens, closes, campus, _) in TRANSFER_PERIODS.items():
+            if (not universities or uni in universities) and opens.date() <= end and closes.date() >= start:
+                matches.append(f"- {uni} {campus} 편입 ({opens:%m.%d}~{closes:%m.%d})")
+    for uni, slug in mapping["UNI_SLUG"].items():
+        if universities and uni not in universities:
+            continue
+        for round_name, stem in mapping["TYPE_SLUG"].items():
+            if rounds and round_name not in rounds:
+                continue
+            path = UNIVERSITY_DIR / slug / f"{stem}_text.txt"
+            if not path.is_file():
+                continue
+            source = re.sub(r"[\s\x07]+", "", path.read_text(encoding="utf-8"))
+            for match in _APPLICATION_RANGE.finditer(source):
+                y, m, d, y2, m2, d2 = match.groups()
+                try:
+                    opens = date(int(y), int(m), int(d))
+                    closes = date(int(y2 or y), int(m2), int(d2))
+                except ValueError:
+                    continue
+                if opens <= closes and opens <= end and closes >= start:
+                    matches.append(f"- {uni} {round_name} ({opens:%m.%d}~{closes:%m.%d})")
+    if matches:
+        return f"보유 모집요강에서 이번 주({week}) 원서접수가 확인된 대학입니다.\n" + "\n".join(dict.fromkeys(matches))
+    return f"보유 모집요강에서 이번 주({week})에 원서를 접수하는 대학을 확인하지 못했습니다."
 
 
 def _compact(text: str) -> str:

@@ -21,11 +21,20 @@ def test_no_wrong_track_or_major_override():
 
 def test_changed_topic_source_invalidates_entire_record(tmp_path):
     record = load_topics()[0]
-    path = tmp_path / record["sources"][0]["document"]
+    document = record["sources"][0]["document"]
+    path = tmp_path / document
     path.parent.mkdir(parents=True)
-    path.write_text("==== Page 17 ====\nchanged", encoding="utf-8")
+    original = Path(answers.__file__).parent / document
+    path.write_bytes(original.read_bytes())
     index = tmp_path / "index.json"
     index.write_text(json.dumps({"records": [record]}), encoding="utf-8")
+    assert load_topics(index, tmp_path) == [record]
+
+    replacement = path.with_suffix(".new")
+    replacement.write_text("==== Page 17 ====\nchanged", encoding="utf-8")
+    replacement.replace(path)
+
+    assert answers.load_page_text(str(path), 17) == "changed"
     assert load_topics(index, tmp_path) == []
 
 

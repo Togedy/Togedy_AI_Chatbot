@@ -1,6 +1,7 @@
 # search_and_export.py
 # -*- coding: utf-8 -*-
 import os, re, sys, csv, time, argparse
+from functools import lru_cache
 from typing import List, Tuple, Dict, Any, Optional
 
 THIS = os.path.dirname(os.path.abspath(__file__))
@@ -214,8 +215,19 @@ def extract_snippet_around_keywords(page_text: str, keywords: List[str], window:
     return snippet.strip()
 
 
-def score_pages(pages_text: List[str], keywords: List[str], k: int = 5) -> List[Tuple[int, float]]:
+@lru_cache(maxsize=32)
+def _page_tfidf(pages_text: Tuple[str, ...]):
     from sklearn.feature_extraction.text import TfidfVectorizer
+
+    # Use the page content as the cache key so document updates rebuild the index.
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2), min_df=1, max_df=1.0)
+    try:
+        return vectorizer, vectorizer.fit_transform(pages_text)
+    except ValueError:  # Empty/OCR-only pages have no indexable vocabulary.
+        return None
+
+
+def score_pages(pages_text: List[str], keywords: List[str], k: int = 5) -> List[Tuple[int, float]]:
     from sklearn.metrics.pairwise import cosine_similarity
 
     if not pages_text or k <= 0:
@@ -229,12 +241,10 @@ def score_pages(pages_text: List[str], keywords: List[str], k: int = 5) -> List[
     for group in topic_groups:
         kw_clean.extend(term for term in group if term not in kw_clean)
 
-    # A single page and terms shared by all pages are valid evidence too.
-    vect = TfidfVectorizer(ngram_range=(1, 2), min_df=1, max_df=1.0)
-    try:
-        X = vect.fit_transform(pages_text)
-    except ValueError:  # Empty/OCR-only pages have no indexable vocabulary.
+    index = _page_tfidf(tuple(pages_text))
+    if index is None:
         return []
+    vect, X = index
 
     query_joined = " ".join(kw_clean)
     s_join = cosine_similarity(vect.transform([query_joined]), X)[0]
@@ -307,6 +317,18 @@ def resolve_text_path(uni_slug: str, type_folder: str) -> str:
     if not (uni_slug and type_folder):
         return ""
     return os.path.join(THIS, "university", uni_slug, f"{type_folder}_text.txt")
+
+
+@lru_cache(maxsize=128)
+def _read_doc_text(doc_path: str, version: Tuple[int, ...]) -> str:
+    with open(doc_path, "r", encoding="utf-8") as document:
+        return document.read()
+
+
+def load_doc_text(doc_path: str) -> str:
+    stat = os.stat(doc_path)
+    version = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    return _read_doc_text(doc_path, version)
 
 
 # ---------------------------
@@ -417,8 +439,7 @@ def search_top_pages_for_query(
             continue
 
         stats["docs_found"] += 1
-        with open(doc_path, "r", encoding="utf-8") as f:
-            raw = f.read()
+        raw = load_doc_text(doc_path)
 
         # Curated mapping이 없는 대학도 해당 대학의 실제 모집요강에 존재하는
         # 관련 모집단위 명칭을 찾아 검색어를 확장한다.

@@ -80,7 +80,7 @@ def quota_answer(pages, majors):
     return "\n".join(f"{major}: {', '.join(found[major])}." for major in majors), cited
 
 
-def calendar_table_answer(doc_path, pages, tracks=()):
+def calendar_table_answer(doc_path, pages, tracks=(), events=()):
     """Extract complete labelled date rows, without filling merged empty cells.
 
     Every displayed cell must also occur on its labelled original text page.
@@ -129,6 +129,8 @@ def calendar_table_answer(doc_path, pages, tracks=()):
             labels = [c for c in cells[:position] if c.strip()]
             if not labels or not event_pattern.search("".join(labels)):
                 continue
+            if events and not any(event in _compact("".join(labels)) for event in events):
+                continue
             # Reject damaged/stale extraction; do not reconstruct missing cells.
             if not all(_compact(c) in _compact(source) for c in labels + [cells[position]]):
                 continue
@@ -140,7 +142,9 @@ def calendar_table_answer(doc_path, pages, tracks=()):
             if item not in seen:
                 seen.add(item)
                 selected.append(item)
-        if len(selected) >= 2:
+        if events and selected and all(any(event in _compact(label) for label, _ in selected) for event in events):
+            return "\n".join(f"{label}: {value}" for label, value in selected), [page]
+        if not events and len(selected) >= 2:
             context = " / ".join(source.strip().splitlines()[:6])
             return ("모집요강 원문 표의 일정 발췌 " + f"(PDF {page}쪽)\n" + context + "\n" +
                     "\n".join(f"- {label}: {value}" for label, value in selected) +

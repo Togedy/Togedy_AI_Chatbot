@@ -11,7 +11,7 @@ from collections import defaultdict
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
-from search_and_export import search_top_pages_for_query, normalize_for_match
+from search_and_export import load_doc_text, search_top_pages_for_query, normalize_for_match
 from llm.evidence import EVIDENCE_INSTRUCTIONS, NO_EVIDENCE, validate_document_answer
 
 from extract_all import (
@@ -34,7 +34,9 @@ PAGE_LABEL_RE = re.compile(r"^\s*={2,}\s*Page\s*(\d+)\s*={2,}\s*$", re.IGNORECAS
 # =============================================================================
 
 EXPERT_SYSTEM_PROMPT = (
-    "당신은 학생과 대화하며 지원 준비를 돕는 한국 대학 입시 상담사입니다.\n"
+    "한국 대학 입시 상담 전문가로서 학생에게 직접 설명하세요. "
+    "첫 문장에 학생이 물은 결론을 제시하고, 그 결론을 적용하는 데 필요한 조건만 자연스러운 존댓말로 덧붙이세요. "
+    "원서접수 상담에서는 학년도와 캠퍼스를 밝히고 시작·마감 시각을 읽기 쉽게 안내하세요.\n"
     "목표는 그럴듯한 답변이 아니라, 사용자의 질문에 직접 대응하면서 확인 가능한 내용만 전달하는 것입니다.\n"
     "따뜻하고 차분한 해요체로 말합니다. 사용자가 말한 고민에 직접 답하고, 감정을 추측하거나 과장된 위로를 하지 않습니다.\n"
     "모집요강을 낭독하기보다 질문에 필요한 결론과 조건을 이해하기 쉽게 연결합니다. 짧은 사실 질문에는 짧게 답합니다.\n\n"
@@ -129,6 +131,11 @@ QUALITY_GUARDRAILS = """
 """
 
 
+@lru_cache(maxsize=1)
+def _openai_client(api_key: str, timeout: float):
+    return OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+
+
 def call_llm(
     user_prompt: str,
     model: str = "gpt-4o-mini",
@@ -142,7 +149,7 @@ def call_llm(
         return "현재 LLM 호출 키가 설정되어 있지 않아 답변을 생성하기 어렵습니다. 실행 환경을 먼저 확인해 주실 수 있을까요?"
 
     from settings import llm_timeout_seconds
-    client = OpenAI(api_key=api_key, timeout=llm_timeout_seconds(), max_retries=0)
+    client = _openai_client(api_key, llm_timeout_seconds())
     today = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y년 %m월 %d일")
     runtime_context = (
         f"\n\n[실행 기준]\n현재 날짜는 대한민국 표준시 기준 {today}입니다. "
@@ -385,12 +392,6 @@ def split_pages_with_label(raw: str) -> List[Dict[str, Any]]:
             pages.append({"label": cur_label, "text": text})
 
     return pages
-
-
-@lru_cache(maxsize=128)
-def load_doc_text(doc_path: str) -> str:
-    with open(doc_path, "r", encoding="utf-8") as f:
-        return f.read()
 
 
 def load_page_text(doc_path: str, page_label: int) -> str:
@@ -1296,10 +1297,53 @@ def run_followup_turn(
         )
 
     current_ner = _extract_ner_direct(user_input, uni_ex, type_ex, kw_ex)
-    from question_plan import build_question_plan
+    from question_plan import UNIVERSITIES, build_question_plan
     current_plan = build_question_plan(user_input, current_ner)
     current_ner = current_plan.ner()
     current_ner["KEYWORD"] = list(dict.fromkeys(current_ner["KEYWORD"] + current_plan.tracks))
+
+    # A school, campus or major can refine a study question over several turns.
+    # Recover only explicit study context, leaving new admissions topics alone.
+    previous_slots = normalize_ner(prev_ner)
+    previous_study = "공부법" in previous_slots["KEYWORD"] or build_question_plan(previous_text).intent == "study"
+    if previous_study and not current_plan.topics and current_plan.intent in ("study", "fact", "clarify"):
+        detail = build_question_plan(user_input)
+        remainder = user_input
+        for uni in detail.universities:
+            for alias in UNIVERSITIES.get(uni, (uni,)):
+                remainder = remainder.replace(alias, "")
+        for term in detail.majors + detail.rounds:
+            remainder = remainder.replace(term, "")
+        if "단국대" in detail.universities and ("천안" in previous_text or "천안" in previous_slots["KEYWORD"]):
+            remainder = remainder.replace("청안", "천안")
+        only_target = re.fullmatch(r"(?:천안|죽전|캠퍼스|이요|이야|입니다|요|[\s/:,.!?])*", remainder)
+        if (current_plan.intent == "study" or only_target) and (
+            detail.universities or detail.majors or detail.rounds or user_input in ("천안", "죽전")
+        ):
+            previous = build_question_plan(previous_text)
+            prior_unis = previous.universities or previous_slots["UNI"]
+            same_school = not detail.universities or detail.universities == prior_unis
+            school = detail.universities or prior_unis
+            rounds = detail.rounds or (previous.rounds or previous_slots["TYPE"] if same_school else [])
+            prior_details = previous_slots["KEYWORD"] + previous.majors
+            majors = detail.majors or ([k for k in prior_details if k.endswith(("학부", "학과", "전공"))] if same_school else [])
+            campus = next((c for c in ("천안", "죽전") if c in user_input), "")
+            if not campus and same_school:
+                campus = next((c for c in ("천안", "죽전") if c in previous_text or c in prior_details), "")
+            current_plan = build_question_plan(" ".join([*school, campus, *dict.fromkeys(majors), *rounds, "공부법"]))
+            current_ner = current_plan.ner()
+
+    if current_plan.intent in ("weekly_applications", "study", "transfer"):
+        from question_plan import local_response
+        answer, decision = local_response(current_plan)
+        return answer, decision, current_ner, [], {"handler": current_plan.intent}
+
+    # A round-only reply to a legacy clarification keeps the original
+    # application question, including whether it asked about transfer.
+    if re.fullmatch(r"(수시|정시)(?:요|예요|입니다)?[.!?]?", user_input):
+        if "편입" in previous_text or "접수" in previous_text:
+            return run_single_turn(f"{previous_text} {user_input}", uni_ex, type_ex, kw_ex,
+                                   api_key, gemini_model, llm_model)
 
     if is_out_of_domain_or_injection(user_input, current_ner):
         return (
@@ -1325,6 +1369,8 @@ def run_followup_turn(
     previous_ner["TYPE"] = previous_ner["TYPE"] or previous_plan.rounds
     previous_ner["KEYWORD"] = list(dict.fromkeys(
         previous_ner["KEYWORD"] + previous_plan.topics + previous_plan.majors + previous_plan.tracks))
+    if previous_study:
+        previous_ner["KEYWORD"] = [k for k in previous_ner["KEYWORD"] if k != "공부법"]
 
     merged_ner = merge_ner_context(previous_ner, current_ner)
     resolved_question = build_followup_resolved_question(
