@@ -168,6 +168,9 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
                                 if any(event in "".join(label.split()) for event in events)]
                         if all(any(event in "".join(label.split()) for label, _ in rows) for event in events):
                             direct = "\n".join(f"{label}: {value}" for label, value in rows)
+                            if events == ["원서접수"] and len(rows) == 1:
+                                label, period = rows[0]
+                                direct = f"이 모집요강에 안내된 {label.strip()} 기간은 {period}예요."
                             topic_results.append((direct, cited, "reviewed_table", []))
                             continue
                     else:
@@ -203,7 +206,10 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
                 answer, cited, status, reviews = topic_result.result()
             if reviews:
                 stats.setdefault("semantic_review", []).extend(reviews)
-            topic_answers.append((f"[{topic}]\n" if topic else "") + answer)
+            heading = f"[{topic}]\n" if topic else ""
+            if plan.topics == ["전형일정"] and events == ["원서접수"]:
+                heading = ""
+            topic_answers.append(heading + answer)
             all_cited.extend(cited)
             stats.setdefault("coverage", []).append({"university": uni, "round": typ, "topic": topic, "status": status})
         source_rows[(uni, typ)] = [r for r in valid if r["page_index"] in all_cited]

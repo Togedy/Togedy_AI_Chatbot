@@ -25,7 +25,7 @@ MOE_CSAT_SOURCE = "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=294&boar
 TRANSFER_PERIODS = {
     ("건국대", 2027): (
         datetime(2026, 12, 1, 10), datetime(2026, 12, 3, 17),
-        "서울캠퍼스", "마감 시각까지 전형료 결제를 마쳐야 접수가 완료됩니다.",
+        "서울캠퍼스", "원서를 작성한 뒤 전형료 결제까지 마쳐야 접수가 완료돼요. 마감 전에 결제할 시간도 남겨 두세요.",
     ),
 }
 
@@ -58,7 +58,7 @@ def transfer_application_answer(plan):
             half = "오전" if dt.hour < 12 else "오후"
             return f"{dt.month}월 {dt.day}일({weekday}) {half} {dt.hour % 12 or 12}시"
         lines.append(f"{academic_year}학년도 {uni} {campus} 편입학 원서는 {opens.year}년 {stamp(opens)}부터 "
-                     f"{stamp(closes)}까지 온라인으로 접수합니다. {note}")
+                     f"{stamp(closes)}까지 온라인으로 접수할 수 있어요. {note}")
     return "\n".join(lines) or None
 
 
@@ -105,8 +105,8 @@ def weekly_applications(universities, rounds, *, today=None):
                 if opens <= closes and opens <= end and closes >= start:
                     matches.append(f"- {uni} {round_name} ({opens:%m.%d}~{closes:%m.%d})")
     if matches:
-        return f"보유 모집요강에서 이번 주({week}) 원서접수가 확인된 대학입니다.\n" + "\n".join(dict.fromkeys(matches))
-    return f"보유 모집요강에서 이번 주({week})에 원서를 접수하는 대학을 확인하지 못했습니다."
+        return f"제가 확인한 모집요강에 따르면 이번 주({week})에는 아래 대학에 원서를 낼 수 있어요.\n" + "\n".join(dict.fromkeys(matches))
+    return f"이번 주({week})에 원서를 받는 대학은 제가 확인한 모집요강에서는 찾지 못했어요. 지원을 준비 중이라면 대학 입학처의 최신 원서접수 공지도 확인해 보세요."
 
 
 def _compact(text: str) -> str:

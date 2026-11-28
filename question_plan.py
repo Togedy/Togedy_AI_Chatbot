@@ -194,11 +194,12 @@ def local_response(plan):
     if plan.intent == "study":
         if any(term in plan.question for term in ("미술", "미대", "회화", "조소")):
             target = " ".join(plan.universities + [k for k in plan.keywords if k != "공부법"] + plan.rounds)
-            return (f"{target + ' ' if target else ''}준비라면, 이번 주에는 최근 모의고사 오답과 실기 작업 한 점을 함께 점검해 보세요. "
-                    "수능은 틀린 이유를 적고 다음 날 같은 문제를 다시 풀어 보세요. "
-                    "실기는 작업 과정을 촬영해 시간이 가장 오래 걸린 단계부터 따로 연습해 보세요."), "답변 생성"
-        return ("최근 틀린 문제 하나를 골라 해설을 덮고 다시 풀어 보세요. 개념을 설명하기 어렵다면 예제부터 복습하고, "
-                "개념을 아는데 풀이가 막힌다면 비슷한 문제를 풀며 첫 단계를 직접 적어 보세요."), "답변 생성"
+            return (f"{target + ' ' if target else ''}준비라면, 이번 주에는 가장 자주 막히는 부분 하나부터 잡아보면 좋아요. "
+                    "수능 공부는 최근 모의고사에서 틀린 문제 하나를 골라 어디서 풀이가 막혔는지 표시해 보세요. "
+                    "실기도 준비하고 있다면 지난 작품을 보면서 시간이 가장 오래 걸린 단계만 따로 연습해 보세요."), "답변 생성"
+        return ("최근에 틀린 문제 하나로 시작해 볼까요? 해설을 덮고 다시 풀면서 어디서 막히는지 살펴보세요. "
+                "개념이 잘 떠오르지 않으면 교과서 예제부터 복습해 보세요. 개념은 아는데 첫 줄을 쓰기 어렵다면 "
+                "해설의 첫 단계만 보고 나머지를 직접 풀어 보는 게 좋아요."), "답변 생성"
     if plan.intent == "transfer":
         from admission_calendar import transfer_application_answer
         answer = transfer_application_answer(plan)
