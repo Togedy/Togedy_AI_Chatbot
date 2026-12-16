@@ -1,0 +1,538 @@
+{
+  "review_note": "2027학년도 모집요강 원문과 병합 셀을 확인한 미술·디자인 전형. complete_universities에 적은 대학은 해당 학년도 정원 내 미술·디자인 전형을 모두 담았습니다(연세대·서강대는 미술대학 없음). related는 미술대학 소속이 아니지만 실기 없이 선발하는 디자인 관련 학과입니다. 원문 해시가 달라지면 사용하지 않습니다.",
+  "complete_universities": [
+    "서울대",
+    "연세대",
+    "고려대",
+    "서강대",
+    "성균관대",
+    "한양대",
+    "건국대"
+  ],
+  "facts": [
+    {
+      "id": "seoul-susi-2027-design",
+      "university": "서울대",
+      "round": "수시",
+      "document": "university/seoul/2027/susi_text.txt",
+      "page": 24,
+      "anchors": [
+        "미술대학 디자인과",
+        "3개 영역 등급 합이 7등급 이내"
+      ],
+      "source_sha256": "cd84cef50ef74380a3d81c28d2d9c0f6459e7b25f1152f1d1454a1b3b04d3269",
+      "track": "학생부종합전형(일반전형)",
+      "major": "미술대학 디자인과",
+      "quota": 7,
+      "stages": [
+        {
+          "name": "1단계",
+          "components": {
+            "서류평가": 100
+          },
+          "selection": "2배수"
+        },
+        {
+          "name": "2단계",
+          "components": {
+            "면접 및 구술고사": 100
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": false,
+      "notes": "수능최저는 국어·수학·영어·탐구 중 3개 영역 등급 합 7 이내예요. 탐구는 2과목 평균으로 봐요.",
+      "also": [
+        {
+          "page": 10,
+          "anchors": [
+            "디자인과 · 7 1 8"
+          ],
+          "source_sha256": "14c51baa5509003ac0b3c6be87e8c2c96976320fbf0f4ef795a8a3ceed7e7500"
+        }
+      ]
+    },
+    {
+      "id": "seoul-susi-2027-equal-design",
+      "university": "서울대",
+      "round": "수시",
+      "document": "university/seoul/2027/susi_text.txt",
+      "page": 44,
+      "anchors": [
+        "동양화과, 서양화과, 조소과, 공예과",
+        "디자인과 - - 100"
+      ],
+      "source_sha256": "52be2465ce07097d9c73ba0ddcefc63da6930ef27b897d9c610e7368c0a9452d",
+      "track": "학생부종합전형(기회균형특별전형)",
+      "major": "미술대학 디자인과",
+      "quota": 1,
+      "stages": [
+        {
+          "name": "1단계",
+          "components": {
+            "서류평가": 100
+          },
+          "selection": "3배수"
+        },
+        {
+          "name": "2단계",
+          "components": {
+            "면접": 100
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": false,
+      "notes": "지원자격이 정해진 사회통합 전형이고 수능최저는 없어요.",
+      "also": [
+        {
+          "page": 10,
+          "anchors": [
+            "디자인과 · 7 1 8"
+          ],
+          "source_sha256": "14c51baa5509003ac0b3c6be87e8c2c96976320fbf0f4ef795a8a3ceed7e7500"
+        }
+      ]
+    },
+    {
+      "id": "seoul-susi-2027-equal-art",
+      "university": "서울대",
+      "round": "수시",
+      "document": "university/seoul/2027/susi_text.txt",
+      "page": 44,
+      "anchors": [
+        "동양화과, 서양화과, 조소과, 공예과",
+        "40 30 30"
+      ],
+      "source_sha256": "52be2465ce07097d9c73ba0ddcefc63da6930ef27b897d9c610e7368c0a9452d",
+      "track": "학생부종합전형(기회균형특별전형)",
+      "major": "미술대학 동양화과·서양화과·조소과·공예과",
+      "quota": 4,
+      "stages": [
+        {
+          "name": "1단계",
+          "components": {
+            "서류평가": 100
+          },
+          "selection": "3배수"
+        },
+        {
+          "name": "2단계",
+          "components": {
+            "1단계 성적": 40,
+            "실기": 30,
+            "면접": 30
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": "지원자격이 정해진 사회통합 전형이고 학과마다 1명씩 뽑아요. 수능최저는 없어요.",
+      "also": [
+        {
+          "page": 10,
+          "anchors": [
+            "동양화과 · · 1 1",
+            "공예과 · · 1 1"
+          ],
+          "source_sha256": "14c51baa5509003ac0b3c6be87e8c2c96976320fbf0f4ef795a8a3ceed7e7500"
+        }
+      ]
+    },
+    {
+      "id": "seoul-jungsi-2027-art",
+      "university": "서울대",
+      "round": "정시",
+      "document": "university/seoul/2027/jungsi_text.txt",
+      "page": 32,
+      "anchors": [
+        "100% (5배수) 40 30 30",
+        "공예과, 디자인과"
+      ],
+      "source_sha256": "63c36b72165508260f8faf86895dd0154187b7ea4c62ae1722e389fa0b712152",
+      "track": "수능위주전형(일반전형)",
+      "major": "미술대학 동양화과·서양화과·조소과·공예과·디자인과",
+      "quota": 90,
+      "stages": [
+        {
+          "name": "1단계",
+          "components": {
+            "수능": 100
+          },
+          "selection": "5배수"
+        },
+        {
+          "name": "2단계",
+          "components": {
+            "1단계 성적": 40,
+            "실기": 30,
+            "면접": 30
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": "학과별로 동양화과 15명, 서양화과 20명, 조소과 19명, 공예과 15명, 디자인과 21명이에요."
+    },
+    {
+      "id": "korea-susi-2027-design",
+      "university": "고려대",
+      "round": "수시",
+      "document": "university/korea/2027/susi_text.txt",
+      "page": 25,
+      "anchors": [
+        "디자인조형학부",
+        "모집인원의 5배수",
+        "1단계 성적 60% ＋ 면접 40%"
+      ],
+      "source_sha256": "a072bb42d6205d4dc8ed90031d7a2d4cc7943c856ac9d16465f6821c118ddeac",
+      "track": "실기/실적(특기자전형)",
+      "major": "디자인조형학부",
+      "quota": 15,
+      "stages": [
+        {
+          "name": "1단계",
+          "components": {
+            "서류": 100
+          },
+          "selection": "5배수"
+        },
+        {
+          "name": "2단계",
+          "components": {
+            "1단계 성적": 60,
+            "면접": 40
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": false,
+      "notes": "실기고사 대신 작품·실적을 담은 창의활동보고서를 내요. 수능최저는 국어·수학·영어·탐구 중 3개 영역 등급 합 8 이내, 한국사 4등급 이내예요.",
+      "also": [
+        {
+          "page": 6,
+          "anchors": [
+            "디자인 조형학부",
+            "3개 영역 등급의 합이 8 이내"
+          ],
+          "source_sha256": "6acaa4440fb0380326fb05ee85103ceb3ffce99191524ea34afd105be6e3c2cc"
+        },
+        {
+          "page": 26,
+          "anchors": [
+            "창의활동보고서"
+          ],
+          "source_sha256": "8fa4f386c3db7a67589ef281eb9b21c4c4179f2debea9406eabc6e11a4db130f"
+        }
+      ]
+    },
+    {
+      "id": "korea-jungsi-2027-design",
+      "university": "고려대",
+      "round": "정시",
+      "document": "university/korea/2027/jungsi_text.txt",
+      "page": 17,
+      "anchors": [
+        "체육교육과, 디자인조형학부 70% (700점) 30% (300점)"
+      ],
+      "source_sha256": "0d15be90719c8dd492eb38cfb4caf4f30ab018cc31145bb4a061273bc7eb2302",
+      "track": "일반전형 가군",
+      "major": "디자인조형학부",
+      "quota": 35,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 70,
+            "실기": 30
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": "수능은 국어와 탐구를 반영하고 영어·한국사는 등급별로 감점해요."
+    },
+    {
+      "id": "konkuk-jungsi-2027-fashion",
+      "university": "건국대",
+      "round": "정시",
+      "document": "university/konkuk/2027/jungsi_text.txt",
+      "page": 24,
+      "anchors": [
+        "의상디자인학과–인문계",
+        "1,000(100%)"
+      ],
+      "source_sha256": "626046e5968623be3fabf38a3f9db2c259448197ed6f4544139710ed09cde6e8",
+      "track": "KU일반학생 나군",
+      "major": "의상디자인학과(인문계)",
+      "quota": 17,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 100
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": false,
+      "notes": "같은 학과라도 예체능계는 실기를 40% 반영하니 원서에서 모집단위를 꼭 확인하세요."
+    },
+    {
+      "id": "konkuk-jungsi-2027-art-1",
+      "university": "건국대",
+      "round": "정시",
+      "document": "university/konkuk/2027/jungsi_text.txt",
+      "page": 24,
+      "anchors": [
+        "600(60%)",
+        "400(40%)"
+      ],
+      "source_sha256": "626046e5968623be3fabf38a3f9db2c259448197ed6f4544139710ed09cde6e8",
+      "track": "KU일반학생 가군",
+      "major": "현대미술학과",
+      "quota": 32,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 60,
+            "실기": 40
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": ""
+    },
+    {
+      "id": "konkuk-jungsi-2027-art-2",
+      "university": "건국대",
+      "round": "정시",
+      "document": "university/konkuk/2027/jungsi_text.txt",
+      "page": 24,
+      "anchors": [
+        "600(60%)",
+        "400(40%)"
+      ],
+      "source_sha256": "626046e5968623be3fabf38a3f9db2c259448197ed6f4544139710ed09cde6e8",
+      "track": "KU일반학생 나군",
+      "major": "커뮤니케이션디자인학과·의상디자인학과(예체능계)·리빙디자인학과",
+      "quota": 101,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 60,
+            "실기": 40
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": "학과별로 커뮤니케이션디자인 39명, 의상디자인(예체능계) 17명, 리빙디자인 45명이에요."
+    },
+    {
+      "id": "konkuk-jungsi-2027-art-3",
+      "university": "건국대",
+      "round": "정시",
+      "document": "university/konkuk/2027/jungsi_text.txt",
+      "page": 24,
+      "anchors": [
+        "600(60%)",
+        "400(40%)"
+      ],
+      "source_sha256": "626046e5968623be3fabf38a3f9db2c259448197ed6f4544139710ed09cde6e8",
+      "track": "KU일반학생 다군",
+      "major": "산업디자인학과·영상디자인학과",
+      "quota": 69,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 60,
+            "실기": 40
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": "학과별로 산업디자인 34명, 영상디자인 35명이에요."
+    },
+    {
+      "id": "skku-jungsi-2027-art",
+      "university": "성균관대",
+      "round": "정시",
+      "document": "university/skku/2027/jungsi_text.txt",
+      "page": 29,
+      "anchors": [
+        "미술학과 / 디자인학과: 대학수학능력시험 60 + 실기시험 40"
+      ],
+      "source_sha256": "fb2fbd135d4e18871a314974f833514f2ee801ba5ee4e01fcc2f89d19315f590",
+      "track": "일반전형(예체능계열) 가군",
+      "major": "미술학과·디자인학과",
+      "quota": 75,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 60,
+            "실기": 40
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": "학과별로 동양화 18명, 서양화 19명, 디자인 38명이에요. 수능최저는 없어요."
+    },
+    {
+      "id": "hanyang-susi-2027-art",
+      "university": "한양대",
+      "round": "수시",
+      "document": "university/hanyang/2027/susi_text.txt",
+      "page": 47,
+      "anchors": [
+        "응용미술교육과 22명",
+        "학생부종합평가 100",
+        "실기 100"
+      ],
+      "source_sha256": "eb5bba81de92eb171c6d33a9d788fdb2d3d67ca0644868b53eb934f4c9cf3d48",
+      "track": "실기/실적(미술특기자)",
+      "major": "응용미술교육과",
+      "quota": 22,
+      "stages": [
+        {
+          "name": "1단계",
+          "components": {
+            "학생부종합평가": 100
+          },
+          "selection": "20배수"
+        },
+        {
+          "name": "2단계",
+          "components": {
+            "실기": 100
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": true,
+      "notes": "실기는 기초 디자인이고 수능은 보지 않아요. 검정고시 출신자와 외국고교 졸업자 등 학교생활기록부가 없으면 지원할 수 없어요."
+    },
+    {
+      "id": "yonsei-jungsi-2027-design",
+      "university": "연세대",
+      "round": "정시",
+      "document": "university/yonsei/2027/jungsi_text.txt",
+      "page": 23,
+      "anchors": [
+        "생활과학대학",
+        "일괄합산 950 50 1,000"
+      ],
+      "source_sha256": "112e7d427ddb9b642550f8505e2517ac9994ff7723bdfa4d7988fd22f9f9a8e4",
+      "track": "일반전형 가군",
+      "major": "생활과학대학 통합디자인학과",
+      "quota": 9,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 95,
+            "학교생활기록부": 5
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": false,
+      "notes": "수시 학생부교과·학생부종합전형으로도 16명을 뽑아요.",
+      "related": true,
+      "also": [
+        {
+          "page": 13,
+          "anchors": [
+            "통합디자인학과 25 9"
+          ],
+          "source_sha256": "e784053cca0a37d28fe923a4c20952c5095abef1956034f8165a56b9852fb98f"
+        }
+      ]
+    },
+    {
+      "id": "hanyang-jungsi-2027-interior",
+      "university": "한양대",
+      "round": "정시",
+      "document": "university/hanyang/2027/jungsi_text.txt",
+      "page": 26,
+      "anchors": [
+        "수능 90% + 학생부종합평가 10%"
+      ],
+      "source_sha256": "4ef000a26b141a343f3bb79682362c692291d12b5c3a7e594027018421ffbae6",
+      "track": "수능(일반전형) 가군",
+      "major": "생활과학대학 실내건축디자인학과",
+      "quota": 9,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 90,
+            "학생부종합평가": 10
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": false,
+      "notes": "수시 학생부교과·학생부종합전형으로도 24명을 뽑아요.",
+      "related": true,
+      "also": [
+        {
+          "page": 10,
+          "anchors": [
+            "실내건축디자인학과 33 9"
+          ],
+          "source_sha256": "ea2534b272e9ccd7a65715c7da951a6019c114d4a674cb0fd217edc3e0e02861"
+        }
+      ]
+    },
+    {
+      "id": "skku-jungsi-2027-fashion",
+      "university": "성균관대",
+      "round": "정시",
+      "document": "university/skku/2027/jungsi_text.txt",
+      "page": 26,
+      "anchors": [
+        "대학수학능력시험 100"
+      ],
+      "source_sha256": "1b8b0969673a17e9756b216b2235038176e6556153801b8632adec134b693292",
+      "track": "일반전형(일반계열) 가군",
+      "major": "의상학과",
+      "quota": 15,
+      "stages": [
+        {
+          "name": "일괄합산",
+          "components": {
+            "수능": 100
+          },
+          "selection": "최종 선발"
+        }
+      ],
+      "practical_required": false,
+      "notes": "수시 학생부교과·학생부종합전형으로도 21명을 뽑아요.",
+      "related": true,
+      "also": [
+        {
+          "page": 27,
+          "anchors": [
+            "의상학과"
+          ],
+          "source_sha256": "fa59f5094768f2052a54f4ae7671358a70ccafb4a313479c2ad8e7340e3af6f7"
+        },
+        {
+          "page": 9,
+          "anchors": [
+            "의상학과 15"
+          ],
+          "source_sha256": "94d19be19f87d4924236ed193a79c2380ad8ca517b8edfca5fdb49e53dd9299d"
+        }
+      ]
+    }
+  ]
+}

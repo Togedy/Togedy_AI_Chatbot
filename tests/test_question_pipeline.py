@@ -92,7 +92,7 @@ def test_ner_is_called_once_per_turn(monkeypatch):
 
 def test_unknown_round_searches_both_available_rounds(monkeypatch, tmp_path):
     paths = []
-    def resolve(uni, round_name):
+    def resolve(uni, round_name, year=None):
         paths.append(round_name)
         path = tmp_path / (round_name + ".txt")
         path.write_text("==== Page 1 ====\n지원자격\n고등학교 졸업예정자", encoding="utf-8")

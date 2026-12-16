@@ -32,7 +32,7 @@ def test_invalid_constraints_do_not_call_search_or_model(monkeypatch, question):
 
 def test_excluded_university_never_reaches_document_search(monkeypatch):
     universities = []
-    def resolve(uni, round_name):
+    def resolve(uni, round_name, year=None):
         universities.append(uni)
         return str(ROOT / "missing-test-guide.txt")
     monkeypatch.setattr("search_and_export.resolve_text_path", resolve)

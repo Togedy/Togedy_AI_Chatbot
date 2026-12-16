@@ -227,6 +227,9 @@ def _page_tfidf(pages_text: Tuple[str, ...]):
         return None
 
 
+_SCHEDULE_DATE = re.compile(r"(?<![\d.])\d{1,2}\.\s*\d{1,2}\.\s*\(\s*[월화수목금토일]\s*\)|\d{1,2}월\s*\d{1,2}일")
+
+
 def score_pages(pages_text: List[str], keywords: List[str], k: int = 5) -> List[Tuple[int, float]]:
     from sklearn.metrics.pairwise import cosine_similarity
 
@@ -267,11 +270,6 @@ def score_pages(pages_text: List[str], keywords: List[str], k: int = 5) -> List[
             continue
         # Admission guides also contain dormitory quotas, scholarships and forms.
         # Their repeated topic words must not outrank admission requirements.
-        auxiliary = (("생활관", "기숙사"), ("장학",), ("각종서식", "개인정보수집", "지원자격확인서"))
-        if any(any(term in heading for term in group) and not any(term in kw for term in group for kw in kw_clean) for group in auxiliary):
-            continue
-        bonus = keyword_bonus_score(pages_text[i], kw_clean)
-        coverage = hits / len(kw_clean)
         heading_bonus = 0.0
         for group in topic_groups:
             # Prefer an actual section heading over incidental body references.
@@ -280,16 +278,40 @@ def score_pages(pages_text: List[str], keywords: List[str], k: int = 5) -> List[
                 compact = re.sub(r"^[\dⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ가나다라마바사]+", "", compact)
                 if compact in group or (group[0] == "모집인원" and compact in ("모집단위및모집인원", "모집단위별모집인원", "전형별모집단위모집인원", "모집인원총괄표")):
                     heading_bonus = 0.35
-        final_scores.append((i, float(b) + bonus + 0.2 * coverage + heading_bonus + (0.6 if major_hits else 0)))
+        auxiliary = (("생활관", "기숙사"), ("장학",), ("각종서식", "개인정보수집", "지원자격확인서"))
+        # A schedule page names the forms entered online during application.
+        schedule_page = heading_bonus and any(group[0] == "전형일정" for group in topic_groups)
+        if not schedule_page and any(any(term in heading for term in group) and not any(term in kw for term in group for kw in kw_clean) for group in auxiliary):
+            continue
+        bonus = keyword_bonus_score(pages_text[i], kw_clean)
+        coverage = hits / len(kw_clean)
+        schedule_bonus = 0.0
+        if any(group[0] == "전형일정" for group in topic_groups):
+            # A schedule question needs the page that lists dates, not one that
+            # only names the section (contents pages, per-track summaries).
+            dates = len(_SCHEDULE_DATE.findall(pages_text[i]))
+            schedule_bonus = 0.04 * min(dates, 12)
+        final_scores.append((i, float(b) + bonus + 0.2 * coverage + heading_bonus + schedule_bonus + (0.6 if major_hits else 0)))
 
     final_scores.sort(key=lambda x: x[1], reverse=True)
     return final_scores[:k]
 
 
+def is_next_year_notice(text: str, academic_year: Optional[int]) -> bool:
+    """Guides preview the following year's rules; those do not apply yet."""
+    if not academic_year:
+        return False
+    following = f"{academic_year + 1}학년도"
+    compact = re.sub(r"\s+", "", text)
+    if re.search(following + r"(?:수시|정시)?(?:모집)?예고", compact[:200]):
+        return True
+    return following in compact and f"{academic_year}학년도" not in compact and "시행계획" in compact
+
+
 def is_contents_page(text: str) -> bool:
     """Do not treat dotted table-of-contents entries as factual evidence."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    entries = sum(bool(re.search(r"[.·ㆍ…]{3,}\s*\d+\s*$", line)) for line in lines)
+    entries = sum(bool(re.search(r"[.·ㆍ…‥]{2,}\s*\d+\s*$", line)) for line in lines)
     leading_pages = sum(bool(re.match(r"^\d+\s+[가-힣]", line)) for line in lines)
     return (entries >= 3 and entries >= len(lines) / 2) or (leading_pages >= 3 and leading_pages >= len(lines) / 2)
 
@@ -313,10 +335,10 @@ def get_type_folder(type_text: str) -> str:
     return type_to_slug(canon) or ""
 
 
-def resolve_text_path(uni_slug: str, type_folder: str) -> str:
-    if not (uni_slug and type_folder):
-        return ""
-    return os.path.join(THIS, "university", uni_slug, f"{type_folder}_text.txt")
+def resolve_text_path(uni_slug: str, type_folder: str, year: Optional[int] = None) -> str:
+    """The registered document for a pair: the requested academic year, else the latest."""
+    from admission_year import document_path
+    return document_path(uni_slug, type_folder, year)
 
 
 @lru_cache(maxsize=128)
@@ -403,6 +425,8 @@ def search_top_pages_for_query(
                  if not ner_uni or not ner_type else [])
 
     stats["pairs"] = len(pairs)
+    from admission_year import catalog_year, requested_year
+    academic_year = requested_year(plan.question)
 
     for p in pairs:
         u = p.get("UNI")
@@ -416,7 +440,7 @@ def search_top_pages_for_query(
         klist, alias_notes = expand_major_keywords(uni_slug, klist, question=text)
         alias_terms = [term for term in klist if term not in original_klist]
         type_folder = get_type_folder(t)
-        doc_path = resolve_text_path(uni_slug, type_folder)
+        doc_path = resolve_text_path(uni_slug, type_folder, academic_year)
 
         if not doc_path or not os.path.exists(doc_path):
             rows.append({
@@ -460,6 +484,8 @@ def search_top_pages_for_query(
         # 스코어링 대상 페이지 수는 "라벨 페이지 개수" 기준으로 집계
         stats["pages_scored"] += len(labeled_pages)
 
+        document_year = catalog_year(doc_path)
+        labeled_pages = [pp for pp in labeled_pages if not is_next_year_notice(pp["text"], document_year)]
         pages_text = [pp["text"] for pp in labeled_pages]
         labels = [pp.get("label") for pp in labeled_pages]  # label may be None
 

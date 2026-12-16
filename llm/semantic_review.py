@@ -14,6 +14,19 @@ def compact(text):
     return re.sub(r"[\s\x00-\x1f]+", "", text)
 
 
+def _quote_found(quote, source):
+    """The reviewer sometimes restates the subject before the copied text
+    ("성균관대 원서접수는 2027. 1. 4. ..."). Accept that only if a long span is
+    copied verbatim and every number in the quote is on the page."""
+    from difflib import SequenceMatcher
+    q, src = compact(quote), compact(source)
+    if q in src:
+        return True
+    match = SequenceMatcher(None, q, src, autojunk=False).find_longest_match(0, len(q), 0, len(src))
+    numbers = set(re.findall(r"\d+", q))
+    return match.size >= 15 and numbers <= set(re.findall(r"\d+", src))
+
+
 def review_document_answer(raw, bank, plan, topic, university, round_name, call, model):
     try:
         payload = decode_json(raw)
@@ -68,7 +81,7 @@ def review_document_answer(raw, bank, plan, topic, university, round_name, call,
                 evidence_id, quote = check.get("evidence_id"), check.get("quote")
                 valid = (isinstance(evidence_id, str) and evidence_id in claim.get("evidence_ids", [])
                          and evidence_id in bank and isinstance(quote, str) and len(compact(quote)) >= 8
-                         and compact(quote) in compact(bank[evidence_id]["text"]))
+                         and _quote_found(quote, bank[evidence_id]["text"]))
                 if not valid:
                     check = dict(check, supported=False, reason="invalid_support_quote")
             by_id[check["id"]] = check
