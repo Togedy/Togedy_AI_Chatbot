@@ -100,11 +100,13 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
     art = art_major_answer(plan)
     if art:
         return result(art[0], "문서탐색", art[1], {"handler": "reviewed_table", "scope": "verified_examples"})
-    covered = plan.rounds == ["정시"] and plan.universities and all(
-        select_topic(load_topics(), plan, uni, "정시", "전형방법") for uni in plan.universities)
+    covered = len(plan.rounds) == 1 and plan.universities and all(
+        select_topic(load_topics(), plan, uni, plan.rounds[0], "전형방법") for uni in plan.universities)
     if "전형방법" in plan.topics and plan.majors and not plan.tracks and not covered:
-        kinds = {"정시": "일반전형인지 농어촌학생 같은 특별전형인지", "수시": "학생부교과·학생부종합·논술 중 어떤 전형인지"}.get(
-            "·".join(plan.rounds), "수시 학생부교과·학생부종합·논술이나 정시 중 어떤 전형인지")
+        # Seoul National University has no 학생부교과 or 논술 track in the early round.
+        susi = "지역균형전형·일반전형" if plan.universities == ["서울대"] else "학생부교과·학생부종합·논술"
+        kinds = {"정시": "일반전형인지 농어촌학생 같은 특별전형인지", "수시": f"{susi} 중 어떤 전형인지"}.get(
+            "·".join(plan.rounds), f"수시 {susi}이나 정시 중 어떤 전형인지")
         return result(f"같은 학과도 세부 전형마다 평가 방법이 달라요. {kinds} 알려주시겠어요?", "재질문",
                       stats={"handler": "track_clarification"})
 

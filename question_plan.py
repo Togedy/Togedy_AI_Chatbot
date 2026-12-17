@@ -22,7 +22,7 @@ TOPICS = {
     "전형방법": ("전형방법", "평가방법", "평가방식", "반영비율", "들어가는방법", "전형안내",
              "면접", "반영", "퍼센트", "비율", "어떻게뽑", "어떻게선발", "선발방법", "전형요소"),
     "지원자격": ("지원자격", "자격요건", "지원가능", "지원할수있"),
-    "수능최저": ("수능최저", "최저학력", "논술최저"),
+    "수능최저": ("최저",),
     "영어등급": ("영어등급", "영어환산", "등급환산", "영어반영"),
     "서류평가": ("서류평가", "물리", "기타과목", "과목중요", "이수", "불이익"),
 }
@@ -50,7 +50,8 @@ _SHORT_MAJORS = [
     *((name + _AFTER_MAJOR, name + suffix) for name, suffix in (
         ("경영", "학과"), ("경제", "학과"), ("심리", "학과"), ("행정", "학과"), ("통계", "학과"), ("기계", "공학과"))),
 ]
-TRACK_ALIASES = {"학종": "학생부종합", "교과전형": "학생부교과"}
+TRACK_ALIASES = {"학종": "학생부종합", "교과전형": "학생부교과", "학업우수": "학업우수전형", "계열적합": "계열적합전형",
+                 "학교추천": "학교추천전형"}
 
 # Universities without a registered admissions guide. They are named so the
 # chatbot can say so instead of asking which university the user means.
@@ -141,6 +142,8 @@ def build_question_plan(question, ner=None):
     plan.topics = [topic for topic, variants in TOPICS.items() if any(_mentions(text, v) for v in variants)]
     if not plan.topics:
         plan.topics = [k for k in values(ner, "KEYWORD") if k in TOPICS]
+    if "수능최저" in plan.topics and not plan.rounds:
+        plan.rounds = ["수시"]  # These minimums belong to the early round.
     if not plan.topics and (re.search(r"전형(?:을|은|에대해)?(?:알려|설명|어때|어떻)", text)
                             or plan.tracks and re.search(r"전형(?:은|이|$)", text)):
         # "논술 전형 알려줘" asks how that track selects students; "KU일반학생은?"

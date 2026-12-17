@@ -10,7 +10,7 @@ from question_plan import build_question_plan
 
 
 def test_all_reviewed_topics_have_current_sources():
-    assert len(load_topics()) == 51
+    assert len(load_topics()) == 59
 
 
 def test_no_wrong_track_or_major_override():
