@@ -145,8 +145,8 @@ def calendar_table_answer(doc_path, pages, tracks=(), events=()):
         if events and selected and all(any(event in _compact(label) for label, _ in selected) for event in events):
             return "\n".join(f"{label}: {value}" for label, value in selected), [page]
         if not events and len(selected) >= 2:
-            context = " / ".join(source.strip().splitlines()[:6])
-            return ("모집요강 원문 표의 일정 발췌 " + f"(PDF {page}쪽)\n" + context + "\n" +
+            # Page headers (campus name, page number, chapter) are not part of the answer.
+            return (f"모집요강 {page}쪽 일정표 기준이에요.\n" +
                     "\n".join(f"- {label}: {value}" for label, value in selected) +
                     "\n서류·시험 일정은 지원 전형과 해당 여부에 따라 적용됩니다. 이 발췌에 없는 세부 일정은 원문을 함께 확인해 주세요."), [page]
     return "", []

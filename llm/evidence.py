@@ -44,6 +44,13 @@ def _numbers(text):
     return {str(int(n)) if "." not in n else n for n in re.findall(r"\d+(?:\.\d+)?", text)}
 
 
+def _year_free(text, academic_year):
+    if not academic_year:
+        return text
+    text = re.sub(rf"{academic_year}\s*학년도", "", text)
+    return re.sub(rf"(?:{academic_year - 1}|{academic_year})\s*(?:년|\.)\s*(?=\d{{1,2}}\s*(?:월|\.))", "", text)
+
+
 def evidence_blocks(pages):
     """Keep a complete PDF page: a table header and its rows cannot be split.
 
@@ -57,7 +64,46 @@ def _subjects(text):
     return set(re.findall(r"[가-힣A-Za-z·]+(?:학과|학부|전공|예과|화과|술과|조소과|디자인과|교육과)", text))
 
 
+# Headers of tables that print the department's whole enrollment before the
+# number admitted in this round.
+_ENROLLMENT_COLUMN = re.compile(
+    r"전체모집인원|입학정원|모집단위정원수능|모집단위\(학과\)모집인원수시모집인원|모집인원\*정원내|모집단위계열모집인원정원내")
+
+
+# Department lists that print only the whole enrollment of each department.
+_ENROLLMENT_LIST = re.compile(r"모집인원\(정원내\)학과및전공")
+
+
+def _is_enrollment_not_quota(text, quotes):
+    """The claim gives the enrollment column (or its total) as the quota."""
+    amounts = {n.replace(",", "") for n in re.findall(r"(\d[\d,]*)\s*명", text)}
+    if not amounts or re.search(r"입학\s*정원", text):
+        return False
+    for quote in quotes:
+        if _ENROLLMENT_LIST.search(_compact(quote)):
+            return True
+        if not _ENROLLMENT_COLUMN.search(_compact(quote)):
+            continue
+        lines = [line.strip() for line in quote.splitlines() if line.strip()]
+        names = [_compact(s) for s in _subjects(text)] or ["합계", "총계"]
+        for i, line in enumerate(lines):
+            if not any(name in _compact(line) for name in names):
+                continue
+            numbers = []
+            for following in lines[i + 1:i + 8]:
+                if not re.fullmatch(r"[\d,()\-·○◉ ]+", following):
+                    if numbers:
+                        break
+                    continue
+                numbers += [n.replace(",", "") for n in re.findall(r"\d[\d,]*", following)]
+            if len(numbers) > 1 and numbers[0] in amounts and numbers[0] not in numbers[1:]:
+                return True
+    return False
+
+
 def _relations_match(text, quotes, university=""):
+    if _is_enrollment_not_quota(text, quotes):
+        return False
     source = "\n".join(quotes)
     from llm.calendar_evidence import calendar_claim_matches
     if not calendar_claim_matches(text, source):
@@ -70,6 +116,11 @@ def _relations_match(text, quotes, university=""):
     total = re.search(r"총\s*([\d,]+)\s*점", text)
     if total and len(components) > 1:
         if sum(int(n.replace(",", "")) for n in components) != int(total[1].replace(",", "")):
+            return False
+    for component in ("실기", "면접"):
+        absent = re.compile(component + r"(?:평가|고사|시험|전형)?[^.!?]{0,8}(?:없|미실시|실시하지않|포함되지않|미반영)")
+        # A page that schedules or weights the component does not support "none".
+        if absent.search(_compact(text)) and component in normalized and not absent.search(normalized):
             return False
     if re.search(r"수능최저(?:학력기준)?[^.!?]{0,12}(?:없|미적용|적용하지않)", _compact(text)):
         # Absence of a condition in the excerpt is not evidence of exemption.
@@ -110,7 +161,7 @@ def _relations_match(text, quotes, university=""):
 
 
 def validate_document_answer(raw, pages, *, blocks=None, university="", constraints=None, requested_topics=None,
-                             requested_majors=None):
+                             requested_majors=None, academic_year=None):
     """Return only claims with real quotations and numbers present in them.
 
     This checks provenance, not semantic entailment; the prompt still requires
@@ -189,7 +240,10 @@ def validate_document_answer(raw, pages, *, blocks=None, university="", constrai
                 for component, ratio in ratios:
                     if not re.search(re.escape(component) + r"(?:평가)?[^\d\n%]{0,12}" + re.escape(ratio) + r"\s*%", source):
                         constraint_ok = False
-            if constraint_ok and _numbers(text) <= _numbers("\n".join(quotes)) and _relations_match(text, quotes, university):
+            # The document's own academic year (and the calendar years its
+            # schedule spans) is known from the catalog, not from the page.
+            claimed = _numbers(_year_free(text, academic_year))
+            if constraint_ok and claimed <= _numbers("\n".join(quotes)) and _relations_match(text, quotes, university):
                 if text.strip() not in answers:
                     answers.append(text.strip())
                 used_pages.extend(page for page in cited if page not in used_pages)

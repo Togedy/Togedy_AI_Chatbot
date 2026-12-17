@@ -71,8 +71,23 @@ _APPLICATION_RANGE = re.compile(
 )
 
 
+def _week_matches(path, uni, round_name, start, end):
+    source = re.sub(r"[\s\x07]+", "", path.read_text(encoding="utf-8"))
+    matches = []
+    for match in _APPLICATION_RANGE.finditer(source):
+        y, m, d, y2, m2, d2 = match.groups()
+        try:
+            opens = date(int(y), int(m), int(d))
+            closes = date(int(y2 or y), int(m2), int(d2))
+        except ValueError:
+            continue
+        if opens <= closes and opens <= end and closes >= start:
+            matches.append(f"- {uni} {round_name} ({opens:%m.%d}~{closes:%m.%d})")
+    return matches
+
+
 def weekly_applications(universities, rounds, *, today=None):
-    from settings import UNIVERSITY_DIR
+    from admission_year import document_paths
     from utils.mapping_loader import load_slugmap
 
     current = today or today_kst()
@@ -91,19 +106,9 @@ def weekly_applications(universities, rounds, *, today=None):
         for round_name, stem in mapping["TYPE_SLUG"].items():
             if rounds and round_name not in rounds:
                 continue
-            path = UNIVERSITY_DIR / slug / f"{stem}_text.txt"
-            if not path.is_file():
-                continue
-            source = re.sub(r"[\s\x07]+", "", path.read_text(encoding="utf-8"))
-            for match in _APPLICATION_RANGE.finditer(source):
-                y, m, d, y2, m2, d2 = match.groups()
-                try:
-                    opens = date(int(y), int(m), int(d))
-                    closes = date(int(y2 or y), int(m2), int(d2))
-                except ValueError:
-                    continue
-                if opens <= closes and opens <= end and closes >= start:
-                    matches.append(f"- {uni} {round_name} ({opens:%m.%d}~{closes:%m.%d})")
+            for path in document_paths(slug, stem):
+                if path.is_file():
+                    matches.extend(_week_matches(path, uni, round_name, start, end))
     if matches:
         return f"제가 확인한 모집요강에 따르면 이번 주({week})에는 아래 대학에 원서를 낼 수 있어요.\n" + "\n".join(dict.fromkeys(matches))
     return f"이번 주({week})에 원서를 받는 대학은 제가 확인한 모집요강에서는 찾지 못했어요. 지원을 준비 중이라면 대학 입학처의 최신 원서접수 공지도 확인해 보세요."

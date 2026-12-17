@@ -6,7 +6,7 @@ from llm.conversation import next_counseling_question
 
 
 def present_answer(answer, plan, decision):
-    if decision == "재질문" or not answer:
+    if decision == "재질문" or not answer or plan.intent == "unsupported_university":
         return answer
 
     # These prompts ask for the student's context, not an ungrounded prediction.

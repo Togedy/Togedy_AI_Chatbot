@@ -97,6 +97,106 @@
       "text_sha256": "085442aebc79906cba8c84c8476160c75bb86ccb9c86361278ee02a54ae0ba00",
       "pdf_path": "university/yonsei/susi.pdf",
       "pdf_sha256": "9333ca52905b30e7d2a9c7e57035e2e84b1695d02cb5345f362b0fafb09d4389"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/hanyang/2027/jungsi_text.txt",
+      "text_sha256": "570106343c64b61d075bd097825b00e321f60b87821ee77434341123b63f31ff",
+      "pdf_path": "university/hanyang/2027/jungsi.pdf",
+      "pdf_sha256": "f032a38b927cb381dfe09143650a0672f5235c830d30ed98e788af53a5c15e1c"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/hanyang/2027/susi_text.txt",
+      "text_sha256": "ad49e7e818b22df8dad6eae98c3b6da2e1a35bca1073538ff060cee69929fa05",
+      "pdf_path": "university/hanyang/2027/susi.pdf",
+      "pdf_sha256": "1579535cb1a63d2cf7a73e924f804cbfdd4161b488cfde6fbbe237df85e2bdb1"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/konkuk/2027/jungsi_text.txt",
+      "text_sha256": "cc88f1bcdb4efade2da132a09d3f947dc6a9968871a9c4e6db7013d4d2b082d9",
+      "pdf_path": "university/konkuk/2027/jungsi.pdf",
+      "pdf_sha256": "cfd931eba3a49845f56ba6ed7c3a112a8f700f92f3a5904916e6ce05f9b377ef"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/konkuk/2027/susi_text.txt",
+      "text_sha256": "147765fcd055dbcced8133b4bd4325879d30c48d633c2650d8c4d89c8c00a5e5",
+      "pdf_path": "university/konkuk/2027/susi.pdf",
+      "pdf_sha256": "b29ac0f99c3a8057e01bc26e9597d72de0a6c4c79fd1ec198575a309e7857d31"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/korea/2027/jungsi_text.txt",
+      "text_sha256": "25c7fdce2c327b9d229df9e2889ed7d356d5b5926bf2d0bedfadead4e7def380",
+      "pdf_path": "university/korea/2027/jungsi.pdf",
+      "pdf_sha256": "15e46ab74a185154d912b6aaf616037b61729ca49f81b8571894e925c62702dc"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/korea/2027/susi_text.txt",
+      "text_sha256": "658c042e0718cf4a60f5fe28de31d1c84037b045476e79ae524f69e288e0403d",
+      "pdf_path": "university/korea/2027/susi.pdf",
+      "pdf_sha256": "4fa083a9651b827cefd8590ad925094f9c243cd512a12fd494edda9cd8fd470e"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/seoul/2027/jungsi_text.txt",
+      "text_sha256": "e20343d72c0b03ab447845b72e56452c41e388c57dba890a7455d0ba5742f628",
+      "pdf_path": "university/seoul/2027/jungsi.pdf",
+      "pdf_sha256": "abe7ebfa09ce7f7b84f75877a9541a4908790e1f25c83680cae0236a7881285a"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/seoul/2027/susi_text.txt",
+      "text_sha256": "603225b326f282d18d1fd0738bd9779c44134c80752e50a6fbe87fb70b7836ee",
+      "pdf_path": "university/seoul/2027/susi.pdf",
+      "pdf_sha256": "aff402a9364f5f56b812f2e7ca8829b1881b88b78823e4613e90c8379eeb1a19"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/skku/2027/jungsi_text.txt",
+      "text_sha256": "9774fb039e7b860b0aab336d22af145c9e38187d8b331840fe9825a84308ac0d",
+      "pdf_path": "university/skku/2027/jungsi.pdf",
+      "pdf_sha256": "a1d56095dd0d592940c16f5716f7c49299f61e6e097bbb8789452889774b1735"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/skku/2027/susi_text.txt",
+      "text_sha256": "1e00e6286e37b52469b5119339fd38941c4bcf755f609b951c223838eb2ddaf5",
+      "pdf_path": "university/skku/2027/susi.pdf",
+      "pdf_sha256": "aff51aaccbb5eea408c2a854702f4e8e2b8f98fa49cf734c2f56dc21a3894486"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/sogang/2027/jungsi_text.txt",
+      "text_sha256": "5c39b63a7417442ae73ec6a3f672f45a32e4527166455c98a2b5695db2c7a537",
+      "pdf_path": "university/sogang/2027/jungsi.pdf",
+      "pdf_sha256": "d199d7c69dcf751bc4ae6dd193cc83aa8dc413184e3af288ededc8d251bae03d",
+      "text_source": "ocr"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/sogang/2027/susi_text.txt",
+      "text_sha256": "02c3f7dbca3626bd104a9d9f5355488623862b109184a9e2ac5837b58180b601",
+      "pdf_path": "university/sogang/2027/susi.pdf",
+      "pdf_sha256": "509b3962c465ec5d2f88c7e3cccbe3f36196eaa40a0fc5a25309283e83058d55",
+      "text_source": "ocr"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/yonsei/2027/jungsi_text.txt",
+      "text_sha256": "09bd7427a17d8067fc720d573098e66ccdd732bf0435b73e90a9ce783b7d9686",
+      "pdf_path": "university/yonsei/2027/jungsi.pdf",
+      "pdf_sha256": "5bd1a598053e95648029499a887fbf385168fae412e670f57eaab9fde71303e0"
+    },
+    {
+      "academic_year": 2027,
+      "text_path": "university/yonsei/2027/susi_text.txt",
+      "text_sha256": "88805a2084d4b1195d788396461352e34b79cbdc767f63a7fe2c5a6b8f6be282",
+      "pdf_path": "university/yonsei/2027/susi.pdf",
+      "pdf_sha256": "a41b14f17a7f535f833be238629a50cda23116608f93d13bbe0dd01ba622102b"
     }
   ]
 }

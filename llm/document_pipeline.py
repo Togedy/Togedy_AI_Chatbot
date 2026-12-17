@@ -7,15 +7,16 @@ from pathlib import Path
 from question_plan import build_question_plan, local_response
 from llm.evidence import EVIDENCE_INSTRUCTIONS, NO_EVIDENCE, evidence_blocks, validate_document_answer
 from llm.table_evidence import quota_answer, english_grade_answer, calendar_table_answer
-from llm.reviewed_facts import discovery_answer
+from llm.reviewed_facts import art_major_answer, discovery_answer
 from llm.major_resolution import major_name_clarification
 from llm.semantic_review import review_document_answer
-from llm.reviewed_topics import load_topics, select_topic, render_topic, scope_applicant, source_rows as reviewed_source_rows
+from llm.reviewed_topics import load_topics, select_topic, render_topic, scope_applicant, scope_tracks, source_rows as reviewed_source_rows
 from llm.counselor import present_answer
 from llm.conversation import build_conversation_context, resolve_applicant
 from llm.calendar_evidence import calendar_text_answer
 from llm.reference_answer import reference_answer
-from admission_year import year_clarification, source_year_notice
+from llm.quota_tables import quota_text
+from admission_year import year_clarification, source_year_notice, catalog_year
 
 
 # Share the limit across requests handled by this server process.
@@ -52,8 +53,13 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
         if needs_reference:
             unresolved = list(dict.fromkeys(c.get("topic", "") for c in stats.get("coverage", [])
                                            if c.get("status") == "unanswered"))
-            reference, reference_status = reference_answer(
-                plan, ans.call_llm, llm_model, topic=" / ".join(unresolved))
+            if any(pairs.values()) and not unresolved and NO_EVIDENCE not in answer:
+                # Every topic already has a verified answer; a generic reference
+                # would only tell the student to check the website.
+                reference, reference_status = "", {"status": "not_needed"}
+            else:
+                reference, reference_status = reference_answer(
+                    plan, ans.call_llm, llm_model, topic=" / ".join(unresolved))
             stats["reference_answer"] = reference_status
             if reference:
                 if any(pairs.values()):
@@ -85,16 +91,24 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
     year_question = year_clarification(plan)
     if year_question:
         return result(year_question, "재질문", stats={"handler": "academic_year_clarification"})
-    clarification = major_name_clarification(plan)
-    if clarification:
-        return result(clarification, "재질문", stats={"handler": "major_clarification"})
-    if "전형방법" in plan.topics and plan.majors and not plan.tracks:
-        return result("같은 학과도 세부 전형마다 평가 방법이 달라요. 학생부교과·학생부종합·논술 중 어떤 전형인지 알려주시겠어요?", "재질문",
-                      stats={"handler": "track_clarification"})
-
     reviewed = discovery_answer(plan)
     if reviewed:
         return result(reviewed[0], "문서탐색", reviewed[1], {"handler": "reviewed_table", "scope": "verified_examples"})
+    clarification = major_name_clarification(plan)
+    if clarification:
+        return result(clarification, "재질문", stats={"handler": "major_clarification"})
+    art = art_major_answer(plan)
+    if art:
+        return result(art[0], "문서탐색", art[1], {"handler": "reviewed_table", "scope": "verified_examples"})
+    covered = len(plan.rounds) == 1 and plan.universities and all(
+        select_topic(load_topics(), plan, uni, plan.rounds[0], "전형방법") for uni in plan.universities)
+    if "전형방법" in plan.topics and plan.majors and not plan.tracks and not covered:
+        # Seoul National University has no 학생부교과 or 논술 track in the early round.
+        susi = "지역균형전형·일반전형" if plan.universities == ["서울대"] else "학생부교과·학생부종합·논술"
+        kinds = {"정시": "일반전형인지 농어촌학생 같은 특별전형인지", "수시": f"{susi} 중 어떤 전형인지"}.get(
+            "·".join(plan.rounds), f"수시 {susi}이나 정시 중 어떤 전형인지")
+        return result(f"같은 학과도 세부 전형마다 평가 방법이 달라요. {kinds} 알려주시겠어요?", "재질문",
+                      stats={"handler": "track_clarification"})
 
     page_limit = max(top_pages, len(plan.topics) * 3)
     rows, stats, _ = ans.search_top_pages_for_query(
@@ -141,13 +155,23 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
             valid = [r for r in valid if any(
                 ans.normalize_for_match(m) in ans.normalize_for_match(ans.load_page_text(r["doc_path"], r["page_index"]))
                 for m in target_terms)]
+        quota, quota_pages = "", []
+        if "모집인원" in plan.topics and plan.majors and candidates[0].get("doc_path"):
+            doc_path = candidates[0]["doc_path"]
+            aliases = ans.collect_major_alias_info(ans.usable_document_rows(candidates))[0]
+            quota, quota_pages = quota_text(doc_path, plan.majors, aliases, plan.tracks, typ)
+            known = {(r["doc_path"], r["page_index"]) for r in valid}
+            valid.extend({"matched_uni": uni, "matched_type": typ, "doc_path": doc_path, "page_index": page,
+                          "score": 1.0, "snippet": quota}
+                         for page in quota_pages if (doc_path, page) not in known)
         source_rows[(uni, typ)] = []
         if not valid:
             if plan.intent != "discovery":
                 answer_sections[(uni, typ)] = f"{uni} {typ}\n{NO_EVIDENCE}"
             continue
         pages = {r["page_index"]: ans.load_page_text(r["doc_path"], r["page_index"]) for r in valid}
-        if plan.topics == ["모집인원"] and plan.majors:
+        academic_year = catalog_year(valid[0]["doc_path"])
+        if plan.topics == ["모집인원"] and plan.majors and not quota:
             table_answer, table_pages = quota_answer(pages, plan.majors)
             if table_pages:
                 source_rows[(uni, typ)] = [r for r in valid if r["page_index"] in table_pages]
@@ -157,8 +181,11 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
         bank = None
         topic_results = []
         for topic in plan.topics or [""]:
+            if topic == "모집인원" and quota:
+                topic_results.append((quota, quota_pages, "verified_table", []))
+                continue
             if direct_topics.get(topic):
-                record = direct_topics[topic]
+                record = scope_tracks(direct_topics[topic], plan.tracks)
                 if topic == "제출서류" and applicant_type:
                     record = scope_applicant(record, applicant_type)
                 if record:
@@ -193,7 +220,7 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
             if bank is None:
                 bank = evidence_blocks(pages)
             topic_results.append(_document_workers.submit(
-                _generate_topic_answer, ans, text, plan, uni, typ, topic, pages, bank, llm_model,
+                _generate_topic_answer, ans, text, plan, uni, typ, topic, pages, bank, llm_model, academic_year,
             ))
         generated_pairs[(uni, typ)] = valid, pages, topic_results
 
@@ -224,7 +251,7 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
     return result("\n\n".join(answers) or NO_EVIDENCE, "문서탐색", source_rows, stats)
 
 
-def _generate_topic_answer(ans, text, plan, uni, typ, topic, pages, bank, llm_model):
+def _generate_topic_answer(ans, text, plan, uni, typ, topic, pages, bank, llm_model, academic_year=None):
     conversation_context = plan.conversation_context
     applicant_type = conversation_context.applicant_type
     applicant_scope = f"제출서류를 확인할 지원자 유형: {applicant_type}\n" if topic == "제출서류" and applicant_type else ""
@@ -263,7 +290,8 @@ def _generate_topic_answer(ans, text, plan, uni, typ, topic, pages, bank, llm_mo
         raw, checks = review_document_answer(raw, bank, plan, topic, uni, typ, ans.call_llm, llm_model)
         reviews.append({"university": uni, "round": typ, "topic": topic, "attempt": attempt + 1, "checks": checks})
         candidate, candidate_pages = validate_document_answer(raw, pages, blocks=bank, university=uni, constraints=plan.constraints,
-                                                             requested_topics=[topic], requested_majors=plan.majors)
+                                                             requested_topics=[topic], requested_majors=plan.majors,
+                                                             academic_year=academic_year)
         if candidate_pages:
             answer, cited = candidate, candidate_pages
         rejected = [c for c in checks if c.get("supported") is not True]

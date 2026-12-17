@@ -16,14 +16,61 @@ UNIVERSITIES = {
 }
 TOPICS = {
     "모집인원": ("모집인원", "선발인원", "몇명", "뽑", "정원"),
-    "전형일정": ("일정", "원서접수", "합격자발표", "등록기간"),
+    "전형일정": ("일정", "원서접수", "합격자발표", "등록기간", "언제", "원서내", "원서넣",
+             "원서마감", "접수기간", "접수마감"),
     "제출서류": ("제출서류", "필요서류", "구비서류", "서류도", "서류는"),
-    "전형방법": ("전형방법", "평가방법", "평가방식", "반영비율", "들어가는방법", "전형안내"),
-    "지원자격": ("지원자격", "자격요건"),
-    "수능최저": ("수능최저", "최저학력", "논술최저"),
-    "영어등급": ("영어등급", "영어환산", "등급환산"),
+    "전형방법": ("전형방법", "평가방법", "평가방식", "반영비율", "들어가는방법", "전형안내",
+             "면접", "반영", "퍼센트", "비율", "어떻게뽑", "어떻게선발", "선발방법", "전형요소"),
+    "지원자격": ("지원자격", "자격요건", "지원가능", "지원할수있"),
+    "수능최저": ("최저",),
+    "영어등급": ("영어등급", "영어환산", "등급환산", "영어반영"),
     "서류평가": ("서류평가", "물리", "기타과목", "과목중요", "이수", "불이익"),
 }
+
+
+# Spaces are removed before matching, so "일정 원서접수" becomes "일정원서접수"
+# and contains "정원". Such variants need a boundary check.
+_TOPIC_PATTERNS = {
+    "정원": re.compile(r"(?<!일)정원(?!서)"),
+    # "어떻게 뽑아요" asks how students are selected, not how many.
+    "뽑": re.compile(r"(?<!어떻게)뽑"),
+    # "면접 언제" is a schedule question; "면접 있어요" asks about the method.
+    "면접": re.compile(r"면접(?!일|날|언제|일정|시간)"),
+    # English reflection belongs to the English-grade topic.
+    "반영": re.compile(r"(?<!영어)반영"),
+}
+
+_AFTER_MAJOR = r"(?=과|모집|몇|정시|수시|정원|인원|얼마|은|는|$)"
+_SHORT_MAJORS = [
+    (r"경영대학", "경영학과"), (r"국문과", "국어국문학과"), (r"영문과", "영어영문학과"), (r"중문과", "중어중문학과"),
+    (r"독문과", "독어독문학과"), (r"불문과", "불어불문학과"), (r"노문과", "노어노문학과"),
+    (r"정외과", "정치외교학과"), (r"수교과", "수학교육과"), (r"영교과", "영어교육과"), (r"국교과", "국어교육과"),
+    (r"(?:의대|의예)" + _AFTER_MAJOR, "의예과"), (r"치대|치의예", "치의예과"), (r"수의대|수의예", "수의예과"),
+    (r"약대", "약학과"), (r"간호" + _AFTER_MAJOR, "간호학과"),
+    *((name + _AFTER_MAJOR, name + suffix) for name, suffix in (
+        ("경영", "학과"), ("경제", "학과"), ("심리", "학과"), ("행정", "학과"), ("통계", "학과"), ("기계", "공학과"))),
+]
+TRACK_ALIASES = {"학종": "학생부종합", "교과전형": "학생부교과", "학업우수": "학업우수전형", "계열적합": "계열적합전형",
+                 "학교추천": "학교추천전형"}
+
+# Universities without a registered admissions guide. They are named so the
+# chatbot can say so instead of asking which university the user means.
+UNSUPPORTED_UNIVERSITIES = (
+    "카이스트", "KAIST", "포스텍", "POSTECH", "포항공대", "지스트", "GIST", "유니스트", "UNIST",
+    "디지스트", "DGIST", "이화여대", "중앙대", "경희대", "한국외대", "서울시립대", "시립대",
+    "홍익대", "홍대", "한예종", "한국예술종합학교", "서울예대", "동국대", "숙명여대", "국민대", "숭실대", "세종대", "광운대", "명지대", "인하대",
+    "아주대", "부산대", "경북대", "전남대", "충남대", "중앙대학교",
+)
+_OTHER_UNIVERSITY = re.compile(r"([가-힣]{2,6})대학교")
+
+_MOTIVATION = ("공부하기싫", "공부싫", "공부가싫", "하기싫어", "의욕이없", "의욕없", "슬럼프",
+               "집중이안", "공부가안", "공부안돼", "공부를안하")
+_FEASIBILITY = ("갈수있", "합격할수있", "붙을수있", "합격가능", "합격할까", "갈수있을까", "가능성")
+
+
+def _mentions(text, variant):
+    pattern = _TOPIC_PATTERNS.get(variant)
+    return bool(pattern.search(text)) if pattern else variant in text
 
 
 TRACKS = (
@@ -86,21 +133,30 @@ def build_question_plan(question, ner=None):
     plan.universities = [u for u in dict.fromkeys(explicit or values(ner, "UNI")) if u not in excluded_unis]
     plan.rounds = [r for r in ("수시", "정시") if r in text] or values(ner, "TYPE")
     plan.tracks = [t for t in TRACKS if t.lower() in text.lower()]
+    plan.tracks += [t for a, t in TRACK_ALIASES.items() if a in text and t not in plan.tracks]
     if "ku일반학생" in text.lower():
         plan.universities = plan.universities or ["건국대"]
         plan.rounds = plan.rounds or ["정시"]
     if not plan.rounds and any(t in plan.tracks for t in ("논술", "학생부종합", "학생부교과", "KU자기추천", "학교추천전형", "학업우수전형", "계열적합전형", "미술특기자")):
         plan.rounds = ["수시"]
-    plan.topics = [topic for topic, variants in TOPICS.items() if any(v in text for v in variants)]
+    plan.topics = [topic for topic, variants in TOPICS.items() if any(_mentions(text, v) for v in variants)]
     if not plan.topics:
         plan.topics = [k for k in values(ner, "KEYWORD") if k in TOPICS]
+    if "수능최저" in plan.topics and not plan.rounds:
+        plan.rounds = ["수시"]  # These minimums belong to the early round.
+    if not plan.topics and (re.search(r"전형(?:을|은|에대해)?(?:알려|설명|어때|어떻)", text)
+                            or plan.tracks and re.search(r"전형(?:은|이|$)", text)):
+        # "논술 전형 알려줘" asks how that track selects students; "KU일반학생은?"
+        # keeps the topic of the previous turn.
+        plan.topics = ["전형방법"]
 
     if "편입" in text and not ("이번주" in text and "접수" in text and "대학" in text and not explicit):
         plan.intent = "transfer"
         plan.rounds = ["편입"]
         plan.keywords = ["원서접수"] if "접수" in text else plan.topics
         return plan
-    if "이번주" in text and "접수" in text and ("원서" in text or "대학" in text):
+    if "이번주" in text and (("접수" in text and ("원서" in text or "대학" in text))
+                            or re.search(r"원서(?:를)?(?:낼|내|넣|쓸|쓰)", text)):
         plan.intent = "weekly_applications"
         plan.universities = list(dict.fromkeys(explicit))
         plan.rounds = [r for r in ("수시", "정시", "편입") if r in text]
@@ -109,14 +165,23 @@ def build_question_plan(question, ner=None):
 
     # Background goals and explicitly excluded units must not become targets.
     target_text = re.sub(r"타\s*학교.*?목표[^,?.]*?건국", "건국", question)
-    majors = re.findall(r"[가-힣A-Za-z·]+(?:학과|학부|전공|예과|미술과|화과|조소과|디자인과|교육과)", target_text)
+    majors = re.findall(r"[가-힣A-Za-z·]+(?:학과|학부|전공|예과|미술과|화과|조소과|디자인과|교육과)|(?<![가-힣])(?:디자인과|조소과)", target_text)
     excluded_majors = [m for m in majors if re.search(re.escape(m) + r"\s*(?:은|는|을|를)?\s*(?:말고|제외|빼고)", target_text)]
     if excluded_majors:
         plan.constraints["excluded_majors"] = list(dict.fromkeys(excluded_majors))
     majors = [m for m in majors if m not in excluded_majors]
     if "컴공" in text:
         majors.append("컴퓨터공학부")
+    if not majors and not excluded_majors and "모집인원" in plan.topics:
+        # Unrecognized, "국문과" would be answered from whichever number is nearby.
+        majors += [name for pattern, name in _SHORT_MAJORS if re.search(pattern, text)]
     plan.majors = list(dict.fromkeys(majors))
+    if any(term in text for term in _MOTIVATION) and not explicit:
+        plan.intent = "study"
+        plan.universities, plan.rounds, plan.topics = [], [], []
+        plan.keywords = ["공부법"]
+        plan.constraints["motivation"] = True
+        return plan
     if any(term in text for term in ("공부법", "학습법", "공부방법", "공부하는법", "어떻게공부")):
         plan.intent = "study"
         plan.universities = explicit
@@ -129,13 +194,15 @@ def build_question_plan(question, ner=None):
         original = [k for k in original if k in target_text]
     plan.keywords = list(dict.fromkeys(plan.majors + plan.topics + original))
 
-    art = any(term in text for term in ("미대", "미술대학"))
+    no_practical = bool(re.search(r"비실기|실기(?:시험|고사|전형)?(?:를|가|은|는)?(?:없는|없이|안보|안봐|보지않)", text))
+    art = any(term in text for term in ("미대", "미술대학")) or (
+        no_practical and any(term in text for term in ("미술", "디자인")))
     if art:
         plan.intent = "discovery"
         plan.topics = list(dict.fromkeys(plan.topics + ["전형방법"]))
         plan.keywords = list(dict.fromkeys(plan.keywords + ["실기", "전형방법"]))
         plan.constraints["art"] = True
-        if any(s in text for s in ("실기없는", "실기없이", "실기를안보", "실기를보지않")):
+        if no_practical:
             plan.constraints["no_practical"] = True
         percentages = parse_percentages(text)
         if percentages:
@@ -163,9 +230,13 @@ def build_question_plan(question, ner=None):
                 "입력하신 반영 비율 조건을 함께 만족할 수 없습니다. 0~100% 범위에서 실기·수능 조건을 다시 말씀해 주세요."
             )
 
-    counseling = any(s in text for s in ("메리트", "더좋", "고민", "붙기쉬", "잘붙", "불이익", "불리", "괜찮을까", "가능할까", "힘들까"))
+    feasibility = any(s in text for s in _FEASIBILITY)
+    counseling = feasibility or any(s in text for s in ("메리트", "더좋", "고민", "붙기쉬", "잘붙", "불이익", "불리", "괜찮을까", "가능할까", "힘들까"))
     if counseling:
-        if "물리" in text or "불이익" in text:
+        if feasibility and "등급" in text:
+            plan.advice = ("내신 등급 하나만으로 합격 가능성을 판단하기는 어려워요. 수시 학생부종합전형은 성적과 함께 과목 이수와 활동 내용을 보고, "
+                           "정시는 주로 수능 성적으로 선발해서 같은 등급이라도 전형에 따라 결과가 달라져요.")
+        elif "물리" in text or "불이익" in text:
             plan.advice = "과목 하나를 듣지 않았다는 사실이나 내신 등급만으로 불이익의 크기나 합격 가능성을 판단하기는 어려워요. 지원하려는 전형에서 관련 과목 이수를 어떻게 평가하는지 확인하고, 실제로 선택한 과목에서 어떤 공부를 했는지 함께 살펴보면 좋아요."
         elif any(s in text for s in ("붙기쉬", "잘붙", "정시")):
             plan.advice = "지금 말씀해 주신 정보만으로 어느 대학이 더 유리한지 판단하기는 어려워요. 먼저 영역별 성적을 각 대학 기준으로 환산해 보세요. 그 점수를 같은 전형과 모집단위의 공식 입시결과와 비교하면 지원 계획을 세우는 데 도움이 돼요."
@@ -179,6 +250,16 @@ def build_question_plan(question, ner=None):
         plan.intent = "campus"
     if re.fullmatch(r"(?:나)?(?:심심해|안녕|안녕하세요|고마워)[.!?~]*", text):
         plan.intent = "smalltalk"
+    if not explicit and (plan.intent == "fact" or plan.constraints.get("art")):
+        other = next((n for n in UNSUPPORTED_UNIVERSITIES if n.lower() in text.lower()), "")
+        match = _OTHER_UNIVERSITY.search(text)
+        if not other and match and not any(match.group(1) + "대" in names for names in UNIVERSITIES.values()):
+            other = match.group(0)
+        if other:
+            plan.intent = "unsupported_university"
+            plan.universities = []
+            plan.constraints["unsupported_university"] = other
+            return plan
     if not plan.keywords and plan.intent == "fact":
         plan.intent = "clarify"
     if not plan.universities and plan.intent == "fact":
@@ -191,6 +272,16 @@ def local_response(plan):
     if plan.intent == "weekly_applications":
         from admission_calendar import weekly_applications
         return weekly_applications(plan.universities, plan.rounds), "답변 생성"
+    if plan.intent == "unsupported_university":
+        name = plan.constraints["unsupported_university"]
+        return (f"{name}{_topic_particle(name)} 아직 제가 가진 모집요강에 없어서 정확히 확인해 드리기 어려워요. "
+                f"지금은 {'·'.join(supported_universities())} 모집요강을 확인할 수 있어요. "
+                f"{name} 정보는 해당 대학 입학처의 최신 모집요강에서 확인해 주세요."), "답변 생성"
+    if plan.intent == "study" and plan.constraints.get("motivation"):
+        return ("공부하기 싫은 날이 있는 건 자연스러운 일이에요. 오늘은 목표를 아주 작게 잡아 보면 어떨까요? "
+                "타이머를 25분만 맞추고 가장 부담 없는 과목 한 단원만 해 보는 거예요. 끝나면 5분 쉬고, "
+                "한 번 더 할 수 있으면 하고 아니면 거기서 멈춰도 괜찮아요. 하기 싫은 이유가 특정 과목이 막혀서인지, "
+                "많이 지쳐서인지 알려주시면 거기에 맞춰 방법을 같이 찾아볼게요."), "답변 생성"
     if plan.intent == "study":
         if any(term in plan.question for term in ("미술", "미대", "회화", "조소")):
             target = " ".join(plan.universities + [k for k in plan.keywords if k != "공부법"] + plan.rounds)
@@ -225,3 +316,18 @@ def local_response(plan):
             return "어느 대학의 전형을 확인해 드릴까요?", "재질문"
         return "궁금한 학과나 항목을 말씀해 주세요. 모집인원, 전형방법, 지원자격, 제출서류 등을 확인할 수 있습니다.", "재질문"
     return None
+
+
+def _topic_particle(word):
+    last = word[-1]
+    if "가" <= last <= "힣":
+        return "은" if (ord(last) - 0xAC00) % 28 else "는"
+    return "는"
+
+
+def supported_universities():
+    """Universities that have at least one registered admissions guide."""
+    from admission_year import catalog, record_key
+    from utils.mapping_loader import load_slugmap
+    slugs = {record_key(r)[0] for r in catalog()}
+    return [u for u, slug in load_slugmap()["UNI_SLUG"].items() if slug in slugs]

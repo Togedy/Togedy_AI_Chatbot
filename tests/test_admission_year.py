@@ -1,3 +1,4 @@
+import pytest
 from types import SimpleNamespace
 
 import admission_year as years
@@ -68,3 +69,63 @@ def test_text_hash_accepts_cross_platform_newlines(tmp_path):
     assert years.verified_year(text, [record]) == 2026
     text.write_bytes(b"2026\nadmission\n")
     assert years.verified_year(text, [record]) == 2026
+
+
+def _register(tmp_path, monkeypatch, years_to_files):
+    """Write a catalog with one university/round pair registered for several years."""
+    import hashlib
+    records = []
+    for year, folder in years_to_files.items():
+        base = tmp_path / "university" / "seoul" / folder
+        base.mkdir(parents=True, exist_ok=True)
+        text, pdf = base / "susi_text.txt", base / "susi.pdf"
+        text.write_text(f"{year}학년도 수시", encoding="utf-8")
+        pdf.write_bytes(str(year).encode())
+        records.append({"academic_year": year, "text_path": str(text), "pdf_path": str(pdf),
+                        "text_sha256": hashlib.sha256(text.read_bytes()).hexdigest(),
+                        "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()})
+    monkeypatch.setattr(years, "catalog", lambda: records)
+    return records
+
+
+def test_several_years_are_selected_by_question(tmp_path, monkeypatch):
+    records = _register(tmp_path, monkeypatch, {2026: "", 2027: "2027"})
+    assert years.record_key(records[1]) == ("seoul", "susi")
+    assert years.available_years("seoul", "susi") == [2026, 2027]
+    assert years.document_path("seoul", "susi", 2026) == records[0]["text_path"]
+    assert years.document_path("seoul", "susi", 2027) == records[1]["text_path"]
+    assert years.document_path("seoul", "susi") == records[1]["text_path"]
+    assert years.document_path("seoul", "susi", 2028) == ""
+    assert years.year_clarification(plan("2026학년도 서울대 수시 모집인원")) is None
+    assert years.year_clarification(plan("2027학년도 서울대 수시 모집인원")) is None
+    assert years.year_clarification(plan("서울대 수시 모집인원")) is None
+    assert "2026학년도, 2027학년도" in years.year_clarification(plan("2028학년도 서울대 수시 모집인원"))
+
+
+def test_reviewed_record_only_answers_for_its_year(tmp_path, monkeypatch):
+    records = _register(tmp_path, monkeypatch, {2026: "", 2027: "2027"})
+    old = records[0]["text_path"]
+    assert years.is_selected_document(plan("2026학년도 서울대 수시 모집인원"), old)
+    assert not years.is_selected_document(plan("2027학년도 서울대 수시 모집인원"), old)
+    assert not years.is_selected_document(plan("서울대 수시 모집인원"), old)
+
+
+@pytest.mark.all_years
+def test_registered_2027_documents_are_selected():
+    for uni in ("hanyang", "konkuk", "korea", "seoul", "skku", "sogang", "yonsei"):
+        for round_slug in ("susi", "jungsi"):
+            assert years.available_years(uni, round_slug) == [2026, 2027]
+            latest = years.document_path(uni, round_slug)
+            assert latest.replace("\\", "/").endswith(f"university/{uni}/2027/{round_slug}_text.txt")
+            assert years.verified_year(latest) == 2027
+            assert years.verified_year(years.document_path(uni, round_slug, 2026)) == 2026
+    assert years.year_clarification(plan("2027학년도 서울대 수시 모집인원")) is None
+    assert years.year_clarification(plan("2026학년도 서울대 수시 모집인원")) is None
+    assert "2026학년도, 2027학년도" in years.year_clarification(plan("2028학년도 서울대 수시 모집인원"))
+
+
+@pytest.mark.all_years
+def test_2026_reviewed_tables_need_an_explicit_2026_question():
+    old = years.PROJECT_ROOT / "university/yonsei/jungsi_text.txt"
+    assert years.is_selected_document(plan("2026학년도 연세대 정시 제출서류"), old)
+    assert not years.is_selected_document(plan("연세대 정시 제출서류"), old)

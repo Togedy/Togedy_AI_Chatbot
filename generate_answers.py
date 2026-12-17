@@ -839,9 +839,10 @@ def apply_explicit_followup_rules(
     if explicit_rounds:
         result["TYPE"] = explicit_rounds
 
+    from question_plan import _mentions
     explicit_keywords: List[str] = []
     for canonical, variants in EXPLICIT_KEYWORD_RULES:
-        if any(re.sub(r"\s+", "", v).lower() in compact for v in variants):
+        if any(_mentions(compact, re.sub(r"\s+", "", v).lower()) for v in variants):
             explicit_keywords.append(canonical)
 
     # 현재 문장에 직접 적힌 항목은 NER 추정보다 우선하되, 복합 질문의
