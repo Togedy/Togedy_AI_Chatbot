@@ -10,7 +10,7 @@ from llm.table_evidence import quota_answer, english_grade_answer, calendar_tabl
 from llm.reviewed_facts import art_major_answer, discovery_answer
 from llm.major_resolution import major_name_clarification
 from llm.semantic_review import review_document_answer
-from llm.reviewed_topics import load_topics, select_topic, render_topic, scope_applicant, scope_tracks, source_rows as reviewed_source_rows
+from llm.reviewed_topics import load_topics, select_topic, render_topic, scope_applicant, scope_major, scope_sections, scope_tracks, source_rows as reviewed_source_rows
 from llm.counselor import present_answer
 from llm.conversation import build_conversation_context, resolve_applicant
 from llm.calendar_evidence import calendar_text_answer
@@ -188,6 +188,10 @@ def answer_with_plan(text, uni_ex, type_ex, kw_ex, api_key, gemini_model,
                 record = scope_tracks(direct_topics[topic], plan.tracks)
                 if topic == "제출서류" and applicant_type:
                     record = scope_applicant(record, applicant_type)
+                if topic in ("전형방법", "수능반영") and plan.majors:
+                    record = scope_major(record, plan.majors)
+                if topic == "수능반영":
+                    record = scope_sections(record, text)
                 if record:
                     cited = [source["page"] for source in record["sources"]]
                     if topic == "전형일정" and events:

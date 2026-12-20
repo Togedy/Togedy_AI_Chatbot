@@ -15,15 +15,18 @@ UNIVERSITIES = {
     "한양대": ("한양대학교", "한양대"),
 }
 TOPICS = {
-    "모집인원": ("모집인원", "선발인원", "몇명", "뽑", "정원"),
+    "모집인원": ("모집인원", "선발인원", "몇명", "뽑", "정원", "군"),
     "전형일정": ("일정", "원서접수", "합격자발표", "등록기간", "언제", "원서내", "원서넣",
              "원서마감", "접수기간", "접수마감"),
     "제출서류": ("제출서류", "필요서류", "구비서류", "서류도", "서류는"),
     "전형방법": ("전형방법", "평가방법", "평가방식", "반영비율", "들어가는방법", "전형안내",
-             "면접", "반영", "퍼센트", "비율", "어떻게뽑", "어떻게선발", "선발방법", "전형요소"),
-    "지원자격": ("지원자격", "자격요건", "지원가능", "지원할수있"),
+             "면접", "반영", "퍼센트", "%", "비율", "어떻게뽑", "어떻게선발", "선발방법", "전형요소",
+             "교과평가", "실기"),
+    "지원자격": ("지원자격", "자격요건", "지원가능", "지원할수있", "지원돼", "지원되", "지원해도"),
     "수능최저": ("최저",),
-    "영어등급": ("영어등급", "영어환산", "등급환산", "영어반영"),
+    "영어등급": ("영어등급", "영어환산", "등급환산", "영어반영", "영어점수"),
+    # Section weights, English and Korean-history grades, and bonus points.
+    "수능반영": ("국어", "수학", "탐구", "사탐", "과탐", "한국사", "가산", "감점", "영역별", "수능반영", "수능비율"),
     "서류평가": ("서류평가", "물리", "기타과목", "과목중요", "이수", "불이익"),
 }
 
@@ -38,6 +41,15 @@ _TOPIC_PATTERNS = {
     "면접": re.compile(r"면접(?!일|날|언제|일정|시간)"),
     # English reflection belongs to the English-grade topic.
     "반영": re.compile(r"(?<!영어)반영"),
+    # "가군 나군", "몇 군이야" ask for the admission group; "군면접" is an interview.
+    "군": re.compile(r"(?:몇|[가나다])군(?!면접)|군(?:은|이야|이에요|인가|별)"),
+    "영어점수": re.compile(r"영어.{0,4}(?:등급|감점|점수)"),
+    # Majors and the CSAT's name are not section questions.
+    # A section name alone ("배터리 탐구를 했어요") is not about CSAT weights.
+    "국어": re.compile(r"국어(?!국문|교육|과).{0,4}(?:반영|비율|가산|%|퍼센트|표준|백분위|배점|비중)"),
+    "수학": re.compile(r"(?<!대학)수학(?!과|교육|능력|통계).{0,4}(?:반영|비율|가산|%|퍼센트|표준|백분위|배점|비중)"),
+    "탐구": re.compile(r"탐구(?!인재).{0,4}(?:반영|비율|가산|%|퍼센트|표준|백분위|배점|비중|변환|과목수)"),
+    "수능반영": re.compile(r"수능.{0,3}(?:반영|비율)"),
 }
 
 _AFTER_MAJOR = r"(?=과|모집|몇|정시|수시|정원|인원|얼마|은|는|$)"
@@ -140,16 +152,31 @@ def build_question_plan(question, ner=None):
     if not plan.rounds and any(t in plan.tracks for t in ("논술", "학생부종합", "학생부교과", "KU자기추천", "학교추천전형", "학업우수전형", "계열적합전형", "미술특기자")):
         plan.rounds = ["수시"]
     plan.topics = [topic for topic, variants in TOPICS.items() if any(_mentions(text, v) for v in variants)]
+    if (plan.rounds == ["정시"] and "전형방법" in plan.topics and "수능반영" not in plan.topics
+            and re.search(r"반영비율|비율|비중", text) and not re.search(r"실기|미대|미술|디자인|예체능|체육|음대", text)):
+        plan.topics.append("수능반영")  # In 정시, "반영비율" usually means the CSAT section weights too.
+    if "수능반영" in plan.topics:
+        # "수능 반영비율" and "수학 반영비율 높아?" ask for section weights, not the track's makeup.
+        if not any(_mentions(text, v) for v in ("전형방법", "평가방법", "면접", "선발방법", "전형요소", "실기", "교과평가", "%")):
+            plan.topics = [t for t in plan.topics if t != "전형방법"]
+        sections = ("국어", "수학", "탐구", "사탐", "과탐", "한국사", "영역별", "수능반영", "수능비율")
+        if "영어등급" in plan.topics and not any(_mentions(text, v) for v in sections):
+            plan.topics.remove("수능반영")  # "영어 몇 등급이면 감점" is about English alone.
     if not plan.topics:
         plan.topics = [k for k in values(ner, "KEYWORD") if k in TOPICS]
     if "수능최저" in plan.topics and not plan.rounds:
         plan.rounds = ["수시"]  # These minimums belong to the early round.
     if not plan.topics and (re.search(r"전형(?:을|은|에대해)?(?:알려|설명|어때|어떻)", text)
-                            or plan.tracks and re.search(r"전형(?:은|이|$)", text)):
+                            or plan.tracks and re.search(r"전형(?:은|이|$)|뭐야|뭐예요|뭔가요|설명", text)):
         # "논술 전형 알려줘" asks how that track selects students; "KU일반학생은?"
         # keeps the topic of the previous turn.
         plan.topics = ["전형방법"]
 
+    if not plan.universities and re.search(
+            r"(?:가나다|[가나다]군|군).{0,6}(?:하나씩|복수|중복|몇개|몇군데|몇번|같은군|다쓸|다써|세개|3개|두개|2개|두곳|두군데|두대학)"
+            r"|정시.{0,6}(?:몇개|몇군데|몇번|몇장).{0,4}(?:지원|쓸|써|넣|낼|내)", text):
+        plan.intent = "group_rule"  # The 가·나·다 rule is the same for every university.
+        return plan
     if "편입" in text and not ("이번주" in text and "접수" in text and "대학" in text and not explicit):
         plan.intent = "transfer"
         plan.rounds = ["편입"]
@@ -300,6 +327,10 @@ def local_response(plan):
         subject = "원서접수 기간을" if "원서접수" in plan.keywords else "모집 정보를"
         return (f"보유 자료에서는 {school + ' ' if school else ''}편입 {subject} 확인할 수 없습니다. "
                 "입학처의 해당 학년도 편입학 모집요강을 확인해 주세요."), "답변 생성"
+    if plan.intent == "group_rule":
+        return ("정시는 가·나·다군마다 한 대학씩 지원할 수 있어서 최대 3곳까지 원서를 낼 수 있어요. "
+                "같은 군에서 두 대학에 지원하면 안 되고, 산업대학·전문대학은 이 제한을 받지 않아요. "
+                "학과가 어느 군에 있는지는 대학마다 다르니, 가고 싶은 대학을 알려주시면 군을 확인해 드릴게요."), "답변 생성"
     if plan.intent == "clarify_constraints":
         return plan.constraints["clarification"], "재질문"
     if plan.intent == "smalltalk":
